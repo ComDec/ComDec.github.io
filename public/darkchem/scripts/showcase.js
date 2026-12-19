@@ -341,7 +341,7 @@
         front = card.querySelector(".front");
       viewer?.show(null);
       turn(card, false, false);
-      front.innerHTML = `<b>${wallName(index)}</b><span class="pair"></span><span>${fmt(V.atomsBonds, { kind: wallKind(t), atoms: t.points.length / 2, bonds: t.bonds.length })}</span><b class="dark">${t.geo ? V.flipFor3D : V.flipFor2D}</b>`;
+      front.innerHTML = `<b>${wallName(index)}</b><span class="pair"></span><span>${fmt(V.atomsBonds, { kind: wallKind(t), atoms: t.atoms, bonds: t.bonds })}</span><b class="dark">${t.geo ? V.flipFor3D : V.flipFor2D}</b>`;
       front.querySelector(".pair").append(...preview(index));
       front.onclick = () => {
         $("#wall3d").hidden = !t.geo;

@@ -74,181 +74,13 @@ const Viewers = (() => {
   function wall(inspect) {
     const el = $("#mosaic"),
       slider = $("#scan"),
-      img = new Image();
-    const cache = () => document.createElement("canvas"),
-      raw = cache(),
-      faded = cache();
-    let progress = reduced.matches ? 1 : 0,
+      rawImg = new Image(),
+      cleanImg = new Image();
+    let ready = false,
+      progress = reduced.matches ? 1 : 0,
       running = false,
       started = false;
-    function trace(c, t, i, glow, backdrop) {
-      c.save();
-      const [u, v, W, H] = t.box;
-      for (const ctx of [c, backdrop]) {
-        if (ctx !== c) ctx.save();
-        ctx.scale(2, 2);
-        ctx.translate(u, v);
-        ctx.beginPath();
-        ctx.rect(0, 0, W, H);
-        ctx.clip();
-        ctx.translate(W / 2, H / 2);
-        ctx.rotate((t.angle * Math.PI) / 180);
-        ctx.translate(-W / 2, -H / 2);
-      }
-      const pt = (n) => t.points.slice(n * 2, n * 2 + 2);
-      const stroke = (x, y, X, Y, w = 1.45) => {
-        c.lineWidth = w;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.lineTo(X, Y);
-        c.stroke();
-      };
-      c.lineCap = "round";
-      c.strokeStyle = color("dark");
-      c.fillStyle = c.strokeStyle = color(glow ? "dark" : "ink");
-      for (let b of t.bonds) {
-        const [x, y] = pt(b.a),
-          [X, Y] = pt(b.b),
-          dx = X - x,
-          dy = Y - y,
-          l = Math.hypot(dx, dy),
-          u = -dy / l,
-          v = dx / l;
-        const parallel = (k, inset = 0) =>
-          stroke(
-            x + k * u + dx * inset,
-            y + k * v + dy * inset,
-            X + k * u - dx * inset,
-            Y + k * v - dy * inset,
-            b.bold ? 2.8 : 1.45,
-          );
-        if (b.stereo === "up") {
-          c.beginPath();
-          c.moveTo(x, y);
-          c.lineTo(X + 3 * u, Y + 3 * v);
-          c.lineTo(X - 3 * u, Y - 3 * v);
-          c.fill();
-        } else if (b.stereo === "down" || b.hashed || b.display === "Hash") {
-          for (let j = 1; j <= 7; j++) {
-            let f = j / 7,
-              r = b.hashed ? 2 : 3 * f;
-            stroke(
-              x + dx * f - u * r,
-              y + dy * f - v * r,
-              x + dx * f + u * r,
-              y + dy * f + v * r,
-              1,
-            );
-          }
-        } else {
-          const d = b.offset * t.scale || Math.min(4, l * 0.16);
-          if (b.order === 2 && (!b.side || b.side === "Center")) {
-            parallel(d / 2);
-            parallel(-d / 2);
-          } else {
-            parallel(0);
-            if (b.order === 2) parallel(b.side === "Left" ? -d : d, 0.13);
-            if (b.order === 3) {
-              parallel(d);
-              parallel(-d);
-            }
-          }
-        }
-      }
-      for (let {
-        donors: [a, b],
-        acceptor,
-      } of t.links)
-        stroke(...pt(acceptor), ...pt(a).map((n, j) => (n + pt(b)[j]) / 2));
-      for (let [type, x, y, X, Y] of t.display_marks) {
-        c.save();
-
-        if (type === "ellipse") {
-          c.beginPath();
-          c.ellipse(
-            (x + X) / 2,
-            (y + Y) / 2,
-            (X - x) / 2,
-            (Y - y) / 2,
-            0,
-            0,
-            7,
-          );
-          c.stroke();
-        } else {
-          c.setLineDash([2, 2]);
-          stroke(x, y, X, Y);
-        }
-        c.restore();
-      }
-      const size = Math.min(14, Math.max(5, 15 * t.scale));
-      c.textBaseline = "middle";
-      c.font = "600 " + font(size);
-      // Mask all labels first so adjacent groups (OAg, NTs) share a clean backdrop.
-      c.fillStyle = color("paper");
-      const labels = Object.entries(t.labels).map(([id, label]) => {
-        const n = Number(id),
-          [x, y] = pt(n),
-          bonds = t.bonds.filter((b) => b.a === n || b.b === n),
-          bond = bonds[0],
-          dx =
-            label.length > 1 && bonds.length === 1
-              ? x - pt(bond.a === n ? bond.b : bond.a)[0]
-              : 0,
-          dir = Math.abs(dx) < 2 ? 0 : Math.sign(dx),
-          // The small ion pair has a narrow gap between phosphate and ammonium.
-          w = Math.min(
-            label === "Me3N+" ? 28 : 194,
-            c.measureText(label).width,
-          ),
-          start = Math.max(
-            3,
-            Math.min(W - 3 - w, x - w / 2 + (dir * (w - size * 0.68)) / 2),
-          ),
-          pad = label.length > 1 ? 2 : 1;
-        // Original type and handwriting can extend well beyond the graph anchor.
-        // Clear that ink below the vector bonds, keeping their endpoints intact.
-        if (backdrop) {
-          const extra = label.length > 5 ? 38 : 20;
-          backdrop.beginPath();
-          backdrop.roundRect(start - extra, y - 19, w + 2 * extra, 38, 6);
-          backdrop.fill();
-        }
-        c.beginPath();
-        c.roundRect(start - pad, y - size * 0.65, w + 2 * pad, size * 1.3, 3);
-        c.fill();
-        return { label, start, y, w, dir };
-      });
-      c.fillStyle = color("dark-deep");
-      for (const { label, start, y, w, dir } of labels) {
-        c.textAlign = dir < 0 ? "right" : dir > 0 ? "left" : "center";
-        c.fillText(label, start + ((1 - dir) * w) / 2, y, w);
-      }
-      c.restore();
-    }
-    function layout() {
-      if (!img.naturalWidth) return;
-      for (const layer of [raw, faded]) {
-        layer.width = 3360;
-        layer.height = 1680;
-      }
-      raw.getContext("2d").drawImage(img, 0, 0);
-      let bg = faded.getContext("2d"),
-        vector = cache();
-      vector.width = 3360;
-      vector.height = 1680;
-      bg.fillStyle = color("paper");
-      bg.fillRect(0, 0, 3360, 1680);
-      bg.globalAlpha = 0.15;
-      bg.drawImage(raw, 0, 0);
-      bg.globalAlpha = 1;
-      D.scanWall.forEach((t, i) => {
-        trace(vector.getContext("2d"), t, i, false, bg);
-        bg.restore();
-      });
-      bg.drawImage(vector, 0, 0);
-      paint();
-    }
+    el.inert = true;
     put(
       "mosaic",
       map(
@@ -259,8 +91,8 @@ const Viewers = (() => {
     );
     function preview(i) {
       let box = D.scanWall[i].box.map((n) => 2 * n);
-      return [raw, faded].map((layer) => {
-        const c = cache();
+      return [rawImg, cleanImg].map((layer) => {
+        const c = document.createElement("canvas");
         c.width = box[2];
         c.height = box[3];
         c.getContext("2d").drawImage(layer, ...box, 0, 0, c.width, c.height);
@@ -275,7 +107,7 @@ const Viewers = (() => {
     function paint() {
       slider.value = progress * 100;
       const s = surface($("#scanBeam"));
-      if (!s || !raw.width || !img.naturalWidth) return;
+      if (!s || !ready) return;
       const { w, h, c } = s,
         x = w * progress;
       let count = 0;
@@ -285,7 +117,7 @@ const Viewers = (() => {
         let done = a + W / 2 <= progress * 1680;
         if (done) count++;
         c.drawImage(
-          done ? faded : raw,
+          done ? cleanImg : rawImg,
           a * 2,
           b * 2,
           W * 2,
@@ -334,7 +166,7 @@ const Viewers = (() => {
     };
     const enter = new IntersectionObserver(
       ([e]) => {
-        if (!started && e.intersectionRatio >= 0.4 && img.naturalWidth)
+        if (!started && e.intersectionRatio >= 0.4 && ready)
           $("#again").click();
       },
       { threshold: 0.4 },
@@ -363,20 +195,22 @@ const Viewers = (() => {
     reduced.onchange = () => {
       if (reduced.matches) set(1);
     };
-    img.onload = () => {
-      layout();
-      enter.observe(el);
-    };
     new IntersectionObserver(
       ([e], io) => {
         if (e.isIntersecting) {
-          img.src = BASE + "assets/scan_wall_raw.webp";
           io.disconnect();
+          rawImg.src = BASE + "assets/scan_wall_raw.webp";
+          cleanImg.src = BASE + "assets/scan_wall_clean.webp";
+          Promise.all([rawImg.decode(), cleanImg.decode()]).then(() => {
+            ready = true;
+            el.inert = false;
+            paint();
+            enter.observe(el);
+          });
         }
       },
       { rootMargin: "1200px" },
     ).observe(el);
-    layout();
     addEventListener("resize", paint);
   }
   const palette = {
