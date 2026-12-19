@@ -1,4 +1,30 @@
 "use strict";
+const BASE = document.documentElement.dataset.base || "";
+const IS_ZH = document.documentElement.lang.startsWith("zh");
+const T = window.DARKCHEM_COPY[IS_ZH ? "zh" : "en"];
+const {
+  hero: heroCopy,
+  secSurvivor: histCopy,
+  secScale: scaleCopy,
+  secAtlas: atlasCopy,
+  secLlms: llmCopy,
+  secVerify: verifyCopy,
+  secEenet: netCopy,
+  secDrug: drugCopy,
+} = T;
+const fmt = (template, values) =>
+  template.replace(/\{(\w+)\}/g, (_, key) => values[key]);
+const localizedModel = (name) => T.modelLabels?.[name] ?? name;
+const wallName = (i) => T.wallNames?.[i] ?? D.scanWall[i].name;
+const wallKind = (t) => T.wallKinds?.[t.kind] ?? t.kind;
+const switcher = document.querySelector(".lang-switch");
+const destination = switcher.href;
+switcher.addEventListener("click", () => {
+  const current = [...document.querySelectorAll("main>section")]
+    .filter((el) => el.getBoundingClientRect().top <= innerHeight * 0.25)
+    .at(-1);
+  switcher.href = destination + (current ? "#" + current.id : "");
+});
 document.documentElement.classList.add("js");
 const D = window.DARKCHEM_DATA,
   $ = (s) => document.querySelector(s),
@@ -56,8 +82,7 @@ function points(id, fn) {
 }
 const pick = (id, label, body, tabbable = true) =>
   `<g role="button" aria-label="${label}" data-point="${id}"${tabbable ? ' tabindex="0"' : ""}>${body}</g>`;
-const legend =
-  '<div class="legend"><span>Main-text scopes (median 92%)</span><span>Supporting-information tables (median 82%)</span></div>';
+const legend = `<div class="legend"><span>${histCopy.histLegendMain}</span><span>${histCopy.histLegendSI}</span></div>`;
 const scaleX = (e, energy) =>
   energy
     ? (Math.atanh(Math.min(0.999, e / 100)) * 2 * 0.0019872 * 298) / 4.5
@@ -95,14 +120,14 @@ function strip(w, metric = "ee", both = true, energy = false) {
           r,
           i ? dark : ink,
           "none",
-          `class="moving" data-point="${i}" aria-label="${i ? "Supporting information" : "Main text"} · ${e}% ${metric}" style="transform:translate(${x}px,${79 + i * 83 - j * step}px)"`,
+          `class="moving" data-point="${i}" aria-label="${i ? heroCopy.dotSI : heroCopy.dotMain} · ${e}% ${metric}" style="transform:translate(${x}px,${79 + i * 83 - j * step}px)"`,
         );
       }) +
       "</g>"
     );
   });
   return svg(
-    "One dot per percentile of " + metric,
+    fmt(heroCopy.dotStripAria, { metric: energy ? "|ΔΔG‡|" : "|ee|" }),
     w,
     210,
     line(20, 88, w - 20, 88) +
@@ -134,33 +159,28 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const accent = "var(--color-dark-text)";
 put(
   "hero",
-  `<div class="legend"><span>Main-text scopes (published hits)</span><span>SI tables &amp; lab archives (recovered failures + screens)</span></div>` +
+  `<div class="legend"><span>${heroCopy.legendMain}</span><span>${heroCopy.legendSI}</span></div>` +
     svg(
-      "Illustrative outcome densities from zero to 100 percent",
+      heroCopy.svgAria,
       1060,
       215,
       rect(24, 4, 506, 174, "var(--color-dark-soft)") +
         line(530, 4, 530, 178, deep, 1, 'stroke-dasharray="4 4"') +
         `<path d="M24 178 Q460 178 580 176 C830 174 866 161 923 70 S1002 103 1036 178Z" fill="${ink}" fill-opacity=".14" stroke="${ink}" stroke-width="2"/>
 <g class="rise"><path d="M24 178V120 Q59 42 133 83 C225 126 318 57 465 110 S650 155 766 112 S939 131 1036 178Z" fill="${dark}" fill-opacity=".38" stroke="${deep}" stroke-width="2.5"/>
-${txt(240, 134, "SI tables &amp; lab notebooks", 18, "middle", accent)}</g>` +
-        txt(
-          40,
-          27,
-          "Missing from main text: failed &amp; low-selectivity screens",
-          17,
-          "start",
-          accent,
+${txt(240, 134, heroCopy.siLabel, 18, "middle", accent)}</g>` +
+        txt(40, 27, heroCopy.missingTitle, 17, "start", accent) +
+        txt(40, 49, heroCopy.missingStats, 11.5, "start") +
+        txt(890, 24, heroCopy.mainLabel, 16) +
+        map(seq(11), (i) =>
+          txt(
+            24 + i * 101.2,
+            199,
+            i * 10 + "%",
+            14,
+            i === 10 ? "end" : "middle",
+          ),
         ) +
-        txt(
-          40,
-          49,
-          "93.9% of &lt;50% |ee| · 34.8× more &lt;20% yields · 76.4% unisolated runs",
-          11.5,
-          "start",
-        ) +
-        txt(890, 24, "Main-text scopes (median 92%)", 16) +
-        map(seq(11), (i) => txt(24 + i * 101.2, 199, i * 10 + "%")) +
         map([0, 20, 50, 92], (v) =>
           line(24 + 10.12 * v, 167, 24 + 10.12 * v, 183, ink),
         ),
@@ -177,7 +197,7 @@ function histogram(metric, title) {
         x = 12 + i * 9.7 + j * 4.6;
       return pick(
         j * 50 + i,
-        `${j ? "SI" : "Main text"} · ${title} ${i * 2} to ${i * 2 + 2}% · ${v} of ${n}`,
+        `${j ? histCopy.histTipSI : histCopy.histTipMain} · ${title} ${i * 2}${histCopy.histTipTo}${i * 2 + 2}% · ${v}${histCopy.histTipOf}${n}`,
         rect(x, 156 - h, 4.4, h, j ? dark : ink) +
           rect(x, 12, 4.6, 144, "transparent"),
         false,
@@ -187,7 +207,7 @@ function histogram(metric, title) {
   return (
     `<h3>${title}</h3>` +
     svg(
-      title + " by two percentage point interval",
+      title + histCopy.histAriaSuffix,
       514,
       188,
       line(12, 156, 497, 156) +
@@ -198,7 +218,7 @@ function histogram(metric, title) {
 }
 $("#sec-survivor").insertAdjacentHTML(
   "beforeend",
-  `<figure id="histograms">${legend}${grid(histogram("ee", "Absolute ee"), histogram("yield", "Yield"))}<figcaption>Counts per two percentage points for records with explicit source locators. Each chart uses its own scale.</figcaption></figure>`,
+  `<figure id="histograms">${legend}${grid(histogram("ee", histCopy.histEE), histogram("yield", histCopy.histYield))}<figcaption>${histCopy.histCaption}</figcaption></figure>`,
 );
 
 function bars(labels, values, colors, w = 460, suffix = "") {
@@ -225,9 +245,9 @@ function bars(labels, values, colors, w = 460, suffix = "") {
 
 put(
   "scale",
-  `<h3>Asymmetric catalysis reaction datasets</h3>` +
+  `<h3>${scaleCopy.scaleH3}</h3>` +
     svg(
-      "Reaction rows by dataset",
+      scaleCopy.scaleAria,
       960,
       220,
       map([1075, 12600, 22554, 175839], (n, i) => {
@@ -237,12 +257,8 @@ put(
           txt(
             0,
             y + 20,
-            [
-              "CPA (Zahrt et al., 2019)",
-              "Xu &amp; Hong (2024)",
-              "iSynth (Sun et al., 2024)",
-              "DarkChem full catalysis corpus (1,082 papers + SI)",
-            ][i],
+            scaleCopy.scaleLabels[i],
+
             18,
             "start",
             c,
@@ -250,7 +266,7 @@ put(
           txt(
             960,
             y + 20,
-            n.toLocaleString("en-US") + (i === 3 ? " (7.8× iSynth)" : ""),
+            n.toLocaleString("en-US") + (i === 3 ? scaleCopy.scaleRatio : ""),
             18,
             "end",
             c,
@@ -259,22 +275,19 @@ put(
         );
       }),
     ) +
-    `<div class="strip"><span>Extracted catalysis corpus<b>175,839 rows</b>from 1,082 papers &amp; SI</span><span>Supporting-information share<b>61.3%</b>of quantitative chiral rows</span><span>Structured schema<b>159 fields</b>conditions, assays &amp; failures</span></div>`,
+    `<div class="strip">${map(scaleCopy.scaleStrip, (x) => `<span>${x}</span>`)}</div>`,
 );
 put(
   "atlas",
-  '<h3>Substrate scopes vs. optimization tables vs. controls</h3><div class="thirds">' +
+  `<h3>${atlasCopy.h3Roles}</h3><div class="thirds">` +
     map(
-      [
-        "Share of atlas records",
-        "Distinct substrate-product pairs",
-        "Mean records per pair",
-      ],
+      atlasCopy.roleTitles,
+
       (s, i) =>
         "<div>" +
         s +
         bars(
-          ["Scope", "Optimization", "Control"],
+          atlasCopy.roleNames,
           D.roles[i],
           [ink, dark, deep],
           310,
@@ -282,23 +295,14 @@ put(
         ) +
         "</div>",
     ) +
-    "</div><h3>Resolved reactions by domain</h3><div class='domains'>" +
+    `</div><h3>${atlasCopy.h3Domains}</h3><div class='domains'>` +
     map(
-      [
-        "Asymmetric catalysis",
-        "Biocatalysis &amp; chem. biol.",
-        "Energy &amp; batteries",
-        "Organic synthesis",
-        "Hetero- &amp; photocatalysis",
-        "Frameworks &amp; polymers",
-        "Inorganic &amp; analytical",
-        "Materials &amp; photonics",
-        "Interdisciplinary",
-      ],
+      atlasCopy.domains,
+
       (label, i) =>
         `<div>${label}<b>${D.atlas[i + 1].toLocaleString("en-US")}</b><div><i style="width:${(100 * D.atlas[i + 1]) / D.atlas[1]}%"></i></div></div>`,
     ) +
-    "</div><footer>Reaction-context grid coverage: Scope 100.0% (evenness 0.97), Optimization 98.2% (evenness 0.93), Control 93.8% (evenness 0.88).</footer>",
+    `</div><footer>${atlasCopy.footer}</footer>`,
 );
 const names = [
   "Steroid silyl enol ether",
@@ -309,7 +313,7 @@ const names = [
 ];
 
 const chart = svg(
-  "DarkChem and prior best OCSR scores",
+  verifyCopy.ocsrSvgAria,
   1060,
   325,
   map(
@@ -334,7 +338,7 @@ const chart = svg(
         txt(
           0,
           y + 13,
-          label.replace(" · ", ", ") + (i > 1 ? " †" : ""),
+          verifyCopy.ocsrLabels[i],
           15,
           "start",
           i > 1 ? accent : ink,
@@ -343,8 +347,8 @@ const chart = svg(
           0,
           y + 33,
           sample +
-            (i < 2 ? " adjudicated" : "") +
-            (model ? " · vs. " + model : ""),
+            (i < 2 ? verifyCopy.ocsrAdjudicated : "") +
+            (model ? verifyCopy.ocsrVs + model : ""),
           13,
           "start",
         ) +
@@ -353,26 +357,20 @@ const chart = svg(
         (prior != null
           ? rect(335, y + 21, prior * 5.4, 10, "var(--color-ink-2)") +
             txt(1055, y + 32, pct(prior), 14, "end")
-          : txt(
-              335,
-              y + 34,
-              "Archival handwriting set (no prior baseline reported)",
-              13,
-              "start",
-            ))
+          : txt(335, y + 34, verifyCopy.ocsrNoBaseline, 13, "start"))
       );
     }),
 );
 put(
   "verify",
   `<div id="acts"></div>
-<div class="legend scores"><span>DarkChem</span><span>Prior best</span>† Benchmark contains noisy / incorrect ground-truth labels</div>
-<figure id="ocsr-bars" class="scroll" aria-label="OCSR benchmark comparison">${chart}</figure>
-<div class="dark">† Why uncurated benchmarks are below 100%: published reference sets contain incorrect ground-truth labels (omitted stereocenters, unexpanded condensed groups, and uncleaned schemes). Once reference labels are expert-adjudicated across 1,850 standard and Markush drawings, DarkChem reaches 100.0% exact match (vs. 77.5% for ChemEAGLE on the same adjudicated references).</div>
-<footer>Run your own chemical drawing through the live DarkChem OCSR server. <a href="https://compbio.sjtu.edu.cn/services/ocsr/" target="_blank" rel="noopener">Open server</a></footer>`,
+<div class="legend scores">${verifyCopy.ocsrLegend}</div>
+<figure id="ocsr-bars" class="scroll" aria-label="${verifyCopy.ocsrAria}">${chart}</figure>
+<div class="dark">${verifyCopy.ocsrNote}</div>
+<footer>${verifyCopy.ocsrFooter} <a href="https://compbio.sjtu.edu.cn/services/ocsr/" target="_blank" rel="noopener">${verifyCopy.ocsrOpen}</a></footer>`,
 );
 const spend = (r, k) => (k ? r.mcq_cost_64 : r.retro_cost_100);
-const cost = (v) => v >= 1 ? v.toFixed(2) : v.toFixed(3).replace(/0$/, "");
+const cost = (v) => (v >= 1 ? v.toFixed(2) : v.toFixed(3).replace(/0$/, ""));
 function pareto(k) {
   const [lo, hi, ticks] = k
     ? [0.02, 50, [0.02, 0.1, 0.5, 2, 10, 50]]
@@ -431,7 +429,7 @@ function pareto(k) {
     );
   }
   return svg(
-    "Pareto frontier",
+    llmCopy.paretoAria,
     514,
     340,
     map(
@@ -439,10 +437,10 @@ function pareto(k) {
       (v) => line(43, y(v), 483, y(v)) + txt(35, y(v) + 4, v + "%", 12, "end"),
     ) +
       map(ticks, (v) => txt(x(v), 309, "$" + v, 13)) +
-      txt(263, 331, "Inference cost (USD, log scale)", 13) +
+      txt(263, 331, llmCopy.xAxis, 13) +
       (k
         ? line(43, y(16.8), 483, y(16.8), ink, 1, 'stroke-dasharray="4 4"') +
-          txt(459, 165, "16.8% random", 12, "end")
+          txt(459, 165, llmCopy.randomLabel, 12, "end")
         : "") +
       `<path d="${path}H483" fill="none" stroke="${dark}" stroke-width="2"/>` +
       marks,
@@ -451,11 +449,11 @@ function pareto(k) {
 put(
   "llms",
   grid(
-    "<h3>Synthesis Design (100 tasks)</h3>" + pareto(0),
-    "<h3>Mechanism Reasoning (64 tasks)</h3>" + pareto(1),
+    `<h3>${llmCopy.leftTitle}</h3>` + pareto(0),
+    `<h3>${llmCopy.rightTitle}</h3>` + pareto(1),
     "paretos",
   ) +
-    '<div id="modelnote" class="readout"></div><footer>Cost reflects full-set inference spend (billed or list-price estimates, linearly scaled to 100 or 64 tasks for five incomplete runs whose omitted items are scored incorrect; grading excluded).</footer>',
+    `<div id="modelnote" class="readout"></div><footer>${llmCopy.footer}</footer>`,
 );
 function modelReadout(i) {
   const r = D.llmsCost15[i];
@@ -464,7 +462,7 @@ function modelReadout(i) {
     map(
       [0, 1],
       (k) =>
-        ` · ${k ? "Mechanism" : "Synthesis"} ${r.score[k + 1]}% ($${cost(spend(r, k))})`,
+        ` · ${k ? llmCopy.readoutMech : llmCopy.readoutSyn} ${r.score[k + 1]}% ($${cost(spend(r, k))})`,
     );
 }
 modelReadout(0);
@@ -473,12 +471,9 @@ let mix = 0,
   cursor = 92;
 put(
   "lens",
-  tabs("units", [
-    "Observed |ee| (%)",
-    "Free-energy scale |ΔΔG‡| (kcal/mol at 298 K)",
-  ]) +
+  tabs("units", netCopy.unitTabs) +
     legend +
-    '<div id="remap"></div><h3>Eyring Fisher sensitivity under constant ee noise (derived)</h3><div id="fisher" role="slider" aria-valuemin="0" aria-valuemax="100"></div><div class="note">(1 − ee²)² = 2.4% at 92% ee. Axis capped at 99.9%.</div>',
+    `<div id="remap"></div><h3>${netCopy.fisherH3}</h3><div id="fisher" role="slider" aria-valuemin="0" aria-valuemax="100"></div><div class="note">${netCopy.fisherNote}</div>`,
 );
 bind("units", (i) => {
   const w = width(),
@@ -509,11 +504,15 @@ bind("units", (i) => {
     root.setAttribute("aria-valuenow", cursor.toFixed(1));
     root.setAttribute(
       "aria-label",
-      `|ee| ${+cursor.toFixed(1)}% · |ΔΔG‡| ${(4.5 * scaleX(cursor, true)).toFixed(2)} kcal/mol · Relative Fisher S ${(100 * S(cursor)).toFixed(1)}%`,
+      fmt(netCopy.fisherReadout, {
+        ee: +cursor.toFixed(1),
+        ddg: (4.5 * scaleX(cursor, true)).toFixed(2),
+        s: (100 * S(cursor)).toFixed(1),
+      }),
     );
     root.innerHTML =
       svg(
-        "Relative Fisher sensitivity",
+        netCopy.fisherAria,
         w,
         163,
         line(20, 21, 20, 133) +
@@ -584,20 +583,9 @@ bind("units", (i) => {
     }
   };
 });
-const stages = [
-  "2D input & core anchor",
-  "Constrained 3D & χ",
-  "Local pocket sensing",
-  "Screening calibration",
-  "Antisymmetric readout",
-];
-const detail = [
-  "EE-Net anchors stereochemical CXSMILES for (S)-CBS and acetophenone to the conserved reaction template. Borane reduction can yield either alcohol configuration. Per-query DFT calculations = 0.",
-  "Frozen MACE-OMol-0 XL relaxes paired pro-(R) and pro-(S) conformers under geometric constraints. A coordinate pseudoscalar χ(C) ∈ {+1, −1} tracks the handedness of the catalyst even when a substituent changes the CIP priority order.",
-  "Only P = 5 to 13 conserved atoms contribute invariant 3D features and local QEq electrostatics. Larger systems can discard 70 to 130 spectators. In the CBS cycle, borane supplies B and H between catalyst N and substrate C.",
-  "Within-table contrasts ΔMᵢⱼ = Mᵢ − Mⱼ compare catalysts on the same reaction. Multi-conformer pretraining uses out-of-fold baselines and a training-only calibration head fit to tables with at least four catalysts, reducing inflation from optimized substrate scopes.",
-  "The paired kernel K_anti = K_RR′ − K_RS′ − K_SR′ + K_SS′ combines with the signed pathway head Ŝ. Exchanging the two paths reverses the sign of the energy difference while preserving its magnitude.",
-];
+const stages = netCopy.stages,
+  detail = netCopy.stageDetails;
+
 // Fit the actual RDKit drawings to the six-membered hydride transfer cycle.
 function complexDrawing() {
   function place(name, x, y, angle) {
@@ -614,7 +602,7 @@ function complexDrawing() {
   }
   const dash = 'stroke-dasharray="5 4"';
   return svg(
-    "CBS, borane and acetophenone transfer complex",
+    netCopy.stages[2],
     400,
     442,
     place("CBS", 180, 215, 0) +
@@ -631,7 +619,7 @@ function wells(mirror) {
   const a = mirror ? "pro-S" : "pro-R",
     b = mirror ? "pro-R" : "pro-S";
   return svg(
-    "Constrained conformer pair",
+    netCopy.stages[1],
     180,
     166,
     `<g transform="${mirror ? "translate(180 0) scale(-1 1)" : ""}">
@@ -668,10 +656,10 @@ function wells(mirror) {
   );
 }
 const contrast = svg(
-  "Illustrative within-table differences",
+  netCopy.stages[3],
   180,
   182,
-  txt(90, 14, "Shared substrate", 13) +
+  txt(90, 14, netCopy.contrastShared, 13) +
     line(10, 100, 170, 100) +
     map(
       [60, 28, 45, 21],
@@ -690,14 +678,23 @@ const contrast = svg(
       1.5,
     ) +
     txt(56, 34, "ΔM", 12, "start", blue) +
-    txt(90, 139, "Scope prior 1.88 kcal/mol", 12) +
-    txt(90, 157, "↓", 18, "middle", blue) +
-    txt(90, 178, "Screening regime", 13, "middle", blue),
+    txt(90, 139, netCopy.contrastPrior, 12) +
+    line(90, 146, 90, 160, blue, 1.5) +
+    curve(
+      [
+        [85, 155],
+        [90, 160],
+        [95, 155],
+      ],
+      blue,
+      1.5,
+    ) +
+    txt(90, 178, netCopy.contrastRegime, 13, "middle", blue),
 );
 function energyAxis(mirror) {
   const v = Math.abs(D.cbs.ddg_signed_kcal_mol) * (mirror ? 1 : -1);
   return svg(
-    "Signed energy difference in kcal/mol",
+    netCopy.stages[4],
     180,
     126,
     txt(
@@ -722,7 +719,7 @@ function energyAxis(mirror) {
 }
 put(
   "chain",
-  tabs("mirror", ["Catalyst C (χ = +1)", "Mirror enantiomer C̄ (χ = −1)"]) +
+  tabs("mirror", netCopy.mirrorTabs) +
     '<div class="stages" id="stages">' +
     map(
       stages,
@@ -737,7 +734,7 @@ put(
             contrast,
             '<div id="signed"></div>',
           ][i]
-        }</div><small>${["CBS + acetophenone", "Frozen MACE-OMol-0 XL · schematic", "Select to dim spectators", "Illustrative contrasts", "Measured CBS reference, mirrored by construction"][i]}</small></button>`,
+        }</div><small>${netCopy.stageSubs[i]}</small></button>`,
     ) +
     '</div><div id="explain" aria-live="polite"></div><div class="readout blue" aria-live="polite">ŷ(C̄, S) + ŷ(C, S) = 0.000 kcal/mol</div>',
 );
@@ -750,7 +747,7 @@ bind("mirror", (i) => {
 bind("stages", (i) => {
   $("#chain").classList.toggle("isolate", i === 2);
   $("#stages button:nth-child(3) small").textContent =
-    i === 2 ? "Spectators dimmed (12%)" : "Select to dim spectators";
+    i === 2 ? netCopy.stageDimmed : netCopy.stageSubs[2];
   put("explain", detail[i]);
 });
 // Fritsch–Carlson on unit-spaced checkpoint indices. Keep one set of
@@ -794,13 +791,13 @@ function pchip(ys) {
 }
 function modelName({ label, is_dc }) {
   if (is_dc) return "EE-Net";
-  return (
+  return localizedModel(
     {
       "Pereira 2D GNN": "2D Reaction GNN",
       "DRFP-2048": "Reaction Fingerprints",
       "Sterimol + Vbur": "3D Steric Descriptors",
       "2D GNN / GATv2": "2D GNN / GATv2",
-    }[label] || label
+    }[label] || label,
   );
 }
 const scalingSeries = [
@@ -826,25 +823,26 @@ const scalingSeries = [
       "MACE-OMol, frozen",
     ][k],
   })),
-  { arm: "Baseline Mean", ys: D.dev_mean },
+  { arm: T.modelLabels?.["Baseline Mean"] ?? "Baseline mean", ys: D.dev_mean },
   { arm: "EE-Net", ys: D.dev_dc },
-].map((row) => ({ ...row, spline: pchip(row.ys) }));
-const checkpointTable = `<table class="sr-only"><caption>Unseen-paper MAE (kcal/mol)</caption><thead><tr><th>Model</th>${map(D.dev_x, (n) => `<th>${n}k</th>`)}</tr></thead><tbody>${map(scalingSeries, (r) => `<tr><th>${r.arm}</th>${map(r.ys, (v) => `<td>${v}</td>`)}</tr>`)}</tbody></table>`;
+].map((row) => ({
+  ...row,
+  arm: localizedModel(row.arm),
+  spline: pchip(row.ys),
+}));
+const checkpointTable = `<table class="sr-only"><caption>${IS_ZH ? "未见论文 MAE（kcal/mol）" : "Unseen-paper MAE (kcal/mol)"}</caption><thead><tr><th>${netCopy.benchHeaders[0]}</th>${map(D.dev_x, (n) => `<th>${n}k</th>`)}</tr></thead><tbody>${map(scalingSeries, (r) => `<tr><th>${r.arm}</th>${map(r.ys, (v) => `<td>${v}</td>`)}</tr>`)}</tbody></table>`;
 put(
   "scaling",
   grid(
-    `<h3>Unseen-paper scaling</h3>80 held-out papers (3,634 reactions)
-<div class="plotWrap"><canvas id="scalePlot" role="img" aria-label="Mean absolute error by training size. Adjust with the range below."></canvas></div>
+    `<h3>${netCopy.scalingH3}</h3>${netCopy.scalingSub}
+<div class="plotWrap"><canvas id="scalePlot" role="img" aria-label="${netCopy.scalingAria}"></canvas></div>
 <div class="row" id="checkpoints">${map(D.dev_x, (n) => `<button>${n}k</button>`)}</div>
-<div class="row scale-controls"><button id="play">Play scaling</button><input type="range" id="size" min="0" max="1000" step="any" value="1000" aria-label="Pretraining scale"></div>
+<div class="row scale-controls"><button id="play">${netCopy.playScaling}</button><input type="range" id="size" min="0" max="1000" step="any" value="1000" aria-label="${netCopy.scaleSliderAria}"></div>
 <output id="scaleValue" for="size" aria-live="off"></output>
-<div class="note">Drag the chart or slider. The dashed curve averages 17 baselines, shown <span class="long">as thin lines</span><span class="short">as a range on small screens</span>. <span class="blue">EE-Net falls from 0.626 to 0.564.</span></div>${checkpointTable}`,
-    "<h3>Pure zero-shot, k = 0</h3>" +
-      tabs("firewall", [
-        "Paper-isolated split (28k)",
-        "Scaffold-disjoint split (&lt;0.50 similarity, 9k)",
-      ]) +
-      '<div class="scroll" id="ranking"></div><div class="note">Pure zero-shot (k = 0) across four public benchmarks. CBS 100, Mn-Na 32, Ni(III) 173, Denmark CPA 1,075. 4-set Macro MAE in kcal/mol.</div>',
+<div class="note">${netCopy.scalingNote}</div>${checkpointTable}`,
+    `<h3>${netCopy.zsH3}</h3>` +
+      tabs("firewall", netCopy.firewallTabs) +
+      `<div class="scroll" id="ranking"></div><div class="note">${netCopy.zsNote}</div>`,
   ),
 );
 bind("firewall", (i) => {
@@ -853,7 +851,7 @@ bind("firewall", (i) => {
     .sort((a, b) => a.Macro4 - b.Macro4);
   put(
     "ranking",
-    '<table id="bench"><thead><tr><th>Method</th><th>CBS</th><th>Mn-Na</th><th>Ni(III)</th><th>CPA</th><th>4-set Macro</th><th>MAE</th></tr></thead><tbody>' +
+    `<table id="bench"><thead><tr>${map(netCopy.benchHeaders, (x) => `<th>${x}</th>`)}</tr></thead><tbody>` +
       map(
         rows,
         (r) =>
@@ -891,24 +889,24 @@ $("#copy").onclick = async function () {
     getSelection().removeAllRanges();
     getSelection().addRange(range);
     if (!document.execCommand("copy")) {
-      this.textContent = "Selected for copying";
+      this.textContent = verifyCopy.selectedCopy;
       return;
     }
     getSelection().removeAllRanges();
   }
-  this.textContent = "Copied";
-  setTimeout(() => (this.textContent = "Copy BibTeX"), 1800);
+  this.textContent = verifyCopy.copied;
+  setTimeout(() => (this.textContent = T.secResources.copyBib), 1800);
 };
 
 if (/^https:\/\//.test(D.chemrxivUrl)) {
   const link = document.createElement("a");
   link.href = D.chemrxivUrl;
-  link.textContent = "Read ChemRxiv preprint";
+  link.textContent = T.secResources.preprintRead;
   $(".pending").replaceWith(link);
   $(".actions").append(link.cloneNode(true));
 }
 const mobileLabels = {
-  units: ["Observed |ee| (%)", "|ΔΔG‡| (kcal/mol at 298 K)"],
+  units: netCopy.unitTabsShort,
 };
 for (const [id, labels] of Object.entries(mobileLabels)) {
   [...$("#" + id).children].forEach((button, i) => {

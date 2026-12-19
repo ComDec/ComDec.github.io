@@ -1,7 +1,9 @@
 "use strict";
 (() => {
+  const V = verifyCopy,
+    ELR = window.DARKCHEM_COPY.en.secVerify;
   const flip = (front, back) =>
-    `<div class="flip grow"><div class="inner"><button class="face front">${front}</button><div class="face back" inert><button class="reverse" aria-label="Flip back">↺</button>${back}</div></div></div>`;
+    `<div class="flip grow"><div class="inner"><button class="face front">${front}</button><div class="face back" inert><button class="reverse" aria-label="${V.flipBackAria}">↺</button>${back}</div></div></div>`;
   function turn(card, on, focus = true) {
     card.toggleAttribute("data-flipped", on);
     card.querySelector(".front").inert = on;
@@ -18,123 +20,36 @@
   const scheme = (a, b) =>
     `<div class="reaction">${D.svg[a]}<span>→</span>${D.svg[b]}</div>`;
   const cases = [
-    [
-      "High-selectivity hit · 84% ee",
-      "M0029",
-      "Ag_12n",
-      "ts6_08",
-      83,
-      84,
-      [
-        [
-          16,
-          "Optimization table",
-          "Table S6, entry 8",
-          "12n gives 83% yield and 84% ee.",
-        ],
-        [
-          16,
-          "Markush core and wavy bond",
-          "Counteranion",
-          "12 + n = 4-Ad-2,6-iPr₂C₆H₂. The caption says iPr₃.",
-        ],
-        [
-          12,
-          "Cross-page co-ligand",
-          "Ligand 5",
-          "The label on S16 resolves to (S,S,S)-Ligand 5.",
-        ],
-        [
-          5,
-          "Method C protocol",
-          "Method C",
-          "0.1 mmol, shielded with Al foil. 120 °C · 16 h · Ar. Analyze by chiral HPLC (S16, note b).",
-        ],
-      ],
-    ],
-    [
-      "Hidden SI failure · 0% ee",
-      "M0080",
-      "(S)-SEGPHOS",
-      "s1_08",
-      16,
-      0,
-      [
-        [
-          6,
-          "Negative result",
-          "Scheme S1, ligand 8",
-          "16% yield and 0% ee with (S)-SEGPHOS.",
-        ],
-        [
-          6,
-          "Scheme header",
-          "Reaction conditions",
-          "[Rh(COD)Cl]₂ in p-xylene at 120 °C.",
-        ],
-        [
-          11,
-          "Counteranion control",
-          "Table S3, entry 5",
-          "Adding Ag-(S)-TRIP gives 88% ee at trace yield (<3%). Linked control ts3_05.",
-        ],
-        [
-          10,
-          "Markush key",
-          "Figure S1",
-          "Core 12 with d = TRIP identifies Ag-(S)-TRIP.",
-        ],
-      ],
-    ],
-    [
-      "Enantiomer inversion · -93% ee",
-      "M0073",
-      "(R,R,R)-S8",
-      "scheme_s2_03",
-      15,
-      -93,
-      [
-        [
-          13,
-          "Scheme drawing and sign flip",
-          "Scheme S2, ligand 3",
-          "(R,R,R)-S8 gives 15% yield and -93% ee.",
-        ],
-        [
-          13,
-          "Default scheme header",
-          "Entry 3 overrides the header",
-          "“Using Ag-(R)-TRIP instead of Ag-(S)-TRIP”",
-        ],
-        [
-          10,
-          "Markush structure",
-          "Figure S1",
-          "Core 12 with d = TRIP. The override inverts the axis to (R).",
-        ],
-        [
-          12,
-          "Method B footnote",
-          "Method B",
-          "DCM/COD for 4 h, then a 0.22 µm microfilter and vacuum. Heat in p-xylene at 120 °C.",
-        ],
-      ],
-    ],
-  ];
+    ["M0029", "Ag_12n", "ts6_08", 83, 84, [16, 16, 12, 5]],
+    ["M0080", "(S)-SEGPHOS", "s1_08", 16, 0, [6, 6, 11, 10]],
+    ["M0073", "(R,R,R)-S8", "scheme_s2_03", 15, -93, [13, 13, 10, 12]],
+  ].map(([id, name, rid, y, ee, pages], i) => {
+    const { tab, regions } = V.siCases[i];
+    return [
+      tab,
+      id,
+      name,
+      rid,
+      y,
+      ee,
+      regions.map((row, j) => [pages[j], ...row]),
+    ];
+  });
+
   put(
     "acts",
     act(
       "scan",
-      "One pass, every structure",
-      "Every drawing, read in place",
-      `<p>Printed schemes, crowded catalysts, Markush fragments and handwritten bench sketches enter in a single pass. Every structure is redrawn pixel-for-pixel over its own ink.</p>
+      V.part0Eyebrow,
+      V.part0H3,
+      `<p>${V.part0P}</p>
 <div class="wall"><canvas id="scanBeam"></canvas><div id="mosaic"></div></div>
-<div class="row"><button id="again">Scan again</button><input id="scan" type="range" aria-label="Scan position" step="1" value="0"><output id="structured">0 / 52 structured</output></div><dialog id="inspector" aria-label="Structure inspector"><div class="row"><button id="prevMol">Previous</button><button id="nextMol">Next</button><button id="closeMol">Close</button></div>${flip("", "<div id='wall3d'></div><div id='flat'></div><div id='wallIdentity'></div>")}</dialog>`,
+<div class="row"><button id="again">${V.scanAgain}</button><input id="scan" type="range" aria-label="${V.scanSliderAria}" step="1" value="0"><output id="structured">${fmt(V.structuredFmt, { count: 0 })}</output></div><dialog id="inspector" aria-label="${V.inspectorAria}"><div class="row"><button id="prevMol">${V.prevMol}</button><button id="nextMol">${V.nextMol}</button><button id="closeMol">${V.closeMol}</button></div>${flip("", "<div id='wall3d'></div><div id='flat'></div><div id='wallIdentity'></div>")}</dialog>`,
     ) +
       act(
         "paper",
-        "Cross-page assembly",
-        "Scattered across a supplement, assembled into one reaction",
+        V.act1Eyebrow,
+        V.act1H3,
         tabs(
           "cases",
           cases.map((c) => c[0]),
@@ -142,33 +57,33 @@
           spread(
             "si",
             '<div id="slivers"></div>',
-            tabs("format", ["Record", "JSON"]) +
-              `<div id="record"><div id="fields"></div>${flip("", `<select id="library" aria-label="SI conformer">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><div id="si3d"></div><label><input type="checkbox" id="siH" checked> Hide non-polar H</label><div id="siIdentity"></div>`)}</div><pre id="ord" hidden></pre>`,
+            tabs("format", [V.recordTab, V.jsonTab]) +
+              `<div id="record"><div id="fields"></div>${flip("", `<select id="library" aria-label="${V.siSelectAria}">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><div id="si3d"></div><label><input type="checkbox" id="siH" checked> ${V.hideNonPolarH}</label><div id="siIdentity"></div>`)}</div><pre id="ord" hidden></pre>`,
           ),
       ) +
       act(
         "notebook",
-        "Bench to record",
-        "From a bench page to a lab record",
+        V.act2Eyebrow,
+        V.act2H3,
         tabs("pages", [
-          '<span class="long">Page 180 · Dihydropyrone sequence (83% and 74%)</span><span class="short">Page 180</span>',
-          '<span class="long">Page 054 · Esterification to diazo transfer (90%)</span><span class="short">Page 054</span>',
+          `<span class="long">${V.page1Long}</span><span class="short">${V.page1Short}</span>`,
+          `<span class="long">${V.page2Long}</span><span class="short">${V.page2Short}</span>`,
         ]) +
           spread(
             "lab",
             '<div id="hand"></div>',
-            tabs("steps", ["Step 1", "Step 2"]) +
-              `<div id="elr" class="grow"></div><div class="foot" id="ledgerSmiles"></div>`,
+            tabs("steps", [V.step1, V.step2]) +
+              `<div id="elr" lang="en" class="grow"></div><div class="foot" id="ledgerSmiles"></div>`,
           ),
       ) +
       act(
         "mechanism",
-        "Textbook mechanism",
-        "A palladium cycle in fifteen states",
+        V.act3Eyebrow,
+        V.act3H3,
         spread(
           "mech",
           '<div id="clues"></div>',
-          `<h4>Directed catalytic cycle</h4>${tabs("phases", ["All 15", "O₂ activation", "Isocyanide insertion", "CMD C-H", "Elimination"])}<div id="network"></div><b>DFT free energy · kcal/mol</b><div id="profile" class="grow"></div><div id="state"></div><div class="row foot"><button id="backStep">Step back</button><button id="nextStep">Step next</button><button id="playPath">Play cycle</button><input aria-label="Reaction coordinate" id="coordinate" type="range" min="0" max="14"></div>`,
+          `<h4>${V.cycleH4}</h4>${tabs("phases", V.phases)}<div id="network"></div><b>${V.dftTitle}</b><div id="profile" class="grow"></div><div id="state"></div><div class="row foot"><button id="backStep">${V.stepBack}</button><button id="nextStep">${V.stepNext}</button><button id="playPath">${V.playCycle}</button><input aria-label="${V.coordAria}" id="coordinate" type="range" min="0" max="14"></div>`,
         ),
       ),
   );
@@ -276,7 +191,12 @@
     siViewer.show({ ...g, elements: g.atoms });
     identity(
       "siIdentity",
-      `Remote GFN2-xTB · ${id} · ${g.label} · ${g.formula} · ${g.mw.toFixed(2)} g/mol`,
+      fmt(V.siGeoInfo, {
+        id,
+        label: g.label,
+        formula: g.formula,
+        mw: g.mw.toFixed(2),
+      }),
       g.canonical,
     );
   }
@@ -293,7 +213,7 @@
       map(
         regions,
         ([n, title], i) =>
-          `<div tabindex="0"><b>p. S${n}</b> ${title}<img loading="lazy" alt="${title}, page S${n}" src="assets/${k === 2 && i === 2 ? "s2d" : "s" + (k + 1) + "abcd"[i]}.png"></div>`,
+          `<div tabindex="0"><b>p. S${n}</b> ${title}<img loading="lazy" alt="${title} · S${n}" src="${BASE}assets/${k === 2 && i === 2 ? "s2d" : "s" + (k + 1) + "abcd"[i]}.png"></div>`,
       ),
     );
     for (let img of document.querySelectorAll("#slivers img")) {
@@ -309,7 +229,7 @@
           ([n, , title, text]) =>
             `<div class="field" tabindex="0"><small>S${n}</small><b>${title}</b> ${text}</div>`,
         ) +
-        `<div class="field"><small>S${regions[0][0]}</small><b>Catalytic system</b> ${system.join(" + ")} in p-xylene (0.05 M)</div><div class="field">Axial dihedral ${g.axial_dihedral_deg > 0 ? "+" : ""}${g.axial_dihedral_deg.toFixed(1)}° · ΔΔG‡ = ${["+1.91", "0", "-2.59"][k]} kcal/mol at 120 °C</div><small>Assembled from ${new Set(regions.map((r) => r[0])).size} pages · 4 multimodal regions</small>`,
+        `<div class="field"><small>S${regions[0][0]}</small><b>${V.catalyticSystem}</b> ${system.join(" + ")}${V.inPXylene}</div><div class="field">${fmt(V.axialDihedralLine, { deg: (g.axial_dihedral_deg > 0 ? "+" : "") + g.axial_dihedral_deg.toFixed(1), ddg: ["+1.91", "0", "-2.59"][k] })}</div><small>${fmt(V.assembledLine, { pages: new Set(regions.map((r) => r[0])).size })}</small>`,
     );
     const component = (type, value, reaction_role) => ({
       identifiers: [{ type, value }],
@@ -351,8 +271,10 @@
           },
         ],
         notes: {
-          procedure_details: regions.map((r) => r[3]).join(" ") +
-            (ee < 0 ? " Opposite enantiomer (" + ee + "% signed ee)." : ""),
+          procedure_details: [
+            V.siCases[k].tab,
+            ...regions.map((r) => r[3]),
+          ].join(" "),
         },
       },
       null,
@@ -362,7 +284,7 @@
     siViewer.show(null);
     turn(card, false, false);
     card.querySelector(".front").innerHTML =
-      `<b>${name} · axial ${g.axial_dihedral_deg.toFixed(1)}°</b>${D.svg[id]}<span>${g.formula} · ${g.mw.toFixed(2)} g/mol</span><b class="dark">Flip for SMILES &amp; 3D ↻</b>`;
+      `<b>${name} · ${V.axialPrefix} ${g.axial_dihedral_deg.toFixed(1)}°</b>${D.svg[id]}<span>${g.formula} · ${g.mw.toFixed(2)} g/mol</span><b class="dark">${V.flipFor3D}</b>`;
     card.querySelector(".front").onclick = () => {
       conform(id);
       turn(card, true);
@@ -371,15 +293,16 @@
       turn(card, false);
       siViewer.show(null);
     };
-    const highlights = new Set([
-      y + "% yield", ee + "% ee", ["4-Ad-2,6-iPr₂C₆H₂", "Ag-(S)-TRIP", "Ag-(R)-TRIP"][k],
-      k ? "120 °C" : "120 °C · 16 h · Ar", ["+1.91", "0", "-2.59"][k] + " kcal/mol",
-    ]);
+    const highlights = new Set(V.siCases[k].highlights);
+
     for (let field of document.querySelectorAll("#fields .field")) {
       field.innerHTML = field.innerHTML
-        .replace("The caption says iPr₃.", "<del>caption: iPr₃</del>")
         .replace(
-          /-?\d+% (?:yield|ee)|Ag-\([RS]\)-TRIP|4-Ad-2,6-iPr₂C₆H₂|[+-]?[0-9.]+ kcal\/mol|120 °C(?: · 16 h · Ar)?/g,
+          /The caption says iPr₃\.|原图注误写为 iPr₃。/,
+          V.siCaptionStruck,
+        )
+        .replace(
+          /-?\d+% (?:yield|产率|ee)|Ag-\([RS]\)-TRIP|4-Ad-2,6-iPr₂C₆H₂|[+-]?[0-9.]+ kcal\/mol|120 °C(?: · 16 h · Ar)?/g,
           (x) => (highlights.delete(x) ? `<span class="mark">${x}</span>` : x),
         );
     }
@@ -392,18 +315,18 @@
   function identity(id, info, smiles) {
     put(
       id,
-      `<div>${info}</div><button>Copy SMILES</button> Canonical SMILES<code></code>`,
+      `<div>${info}</div><button>${V.copySmiles}</button> ${V.canonicalSmilesLabel}<code></code>`,
     );
     const root = $("#" + id);
     root.querySelector("code").textContent = smiles;
     root.querySelector("button").onclick = async function () {
       try {
         await navigator.clipboard.writeText(smiles);
-        this.textContent = "Copied";
+        this.textContent = V.copied;
       } catch {
         const selection = getSelection();
         selection.selectAllChildren(root.querySelector("code"));
-        this.textContent = "Selected for copying";
+        this.textContent = V.selectedCopy;
       }
     };
   }
@@ -418,7 +341,7 @@
         front = card.querySelector(".front");
       viewer?.show(null);
       turn(card, false, false);
-      front.innerHTML = `<b>${t.name}</b><span class="pair"></span><span>${t.kind} · ${t.points.length / 2} atoms · ${t.bonds.length} bonds</span><b class="dark">Flip for SMILES &amp; ${t.geo ? "3D" : "2D"} ↻</b>`;
+      front.innerHTML = `<b>${wallName(index)}</b><span class="pair"></span><span>${fmt(V.atomsBonds, { kind: wallKind(t), atoms: t.points.length / 2, bonds: t.bonds.length })}</span><b class="dark">${t.geo ? V.flipFor3D : V.flipFor2D}</b>`;
       front.querySelector(".pair").append(...preview(index));
       front.onclick = () => {
         $("#wall3d").hidden = !t.geo;
@@ -432,10 +355,11 @@
         identity(
           "wallIdentity",
           t.geo
-            ? (t.geoKind === "resolved"
-                ? "Resolved catalyst 3D"
-                : "3D conformer") + " · remote GFN2-xTB"
-            : "2D · " + t.kind,
+            ? t.geoKind === "resolved"
+              ? V.wallGeoResolved
+              : V.wallGeoStandard
+            : fmt(V.wallGeo2D, { kind: wallKind(t) }),
+
           t.smiles,
         );
         turn(card, true);
@@ -450,7 +374,12 @@
     $("#prevMol").onclick = () => select(index - 1);
     $("#nextMol").onclick = () => select(index + 1);
     dialog.onkeydown = (e) => {
-      if (e.target.closest("canvas, .flip[data-flipped] .back, .flip.is-flipped .back")) return;
+      if (
+        e.target.closest(
+          "canvas, .flip[data-flipped] .back, .flip.is-flipped .back",
+        )
+      )
+        return;
       if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
         e.preventDefault();
         select(index + (e.key === "ArrowRight" ? 1 : -1));
@@ -474,11 +403,8 @@
       [0.232, 0.435, 0.858, 0.556],
       [0.58, 0.498, 0.742, 0.548],
       [0.208, 0.288, 0.373, 0.478, 0.532],
-      ["A||||1 mL", "NBS||||3.95 g", "BPO||||136 mg", "CCl₄||||5 mL"],
-      [
-        "Combine NBS, BPO and A in a flask. Add CCl₄.",
-        "Heat in an oil bath at 95 °C for 14 h.",
-      ],
+      ELR.reagentRows[0],
+      ELR.procedures[0],
     ],
     [
       [0.215, 0.588, 0.348, 0.718],
@@ -489,11 +415,8 @@
       [0.378, 0.848, 0.49, 0.952],
       [0.492, 0.92, 0.63, 0.968],
       [0.638, 0.725, 0.795, 0.917, 0.959],
-      ["B||||1.2 g", "Et₃N||||3.7 mL", "CHCl₃||||20 mL"],
-      [
-        "Add CHCl₃ to B, then add Et₃N at 0 °C.",
-        "Stir for 4 h at 0 °C and purify by column chromatography.",
-      ],
+      ELR.reagentRows[1],
+      ELR.procedures[1],
     ],
     [
       [0.1, 0.12, 0.308, 0.185],
@@ -504,11 +427,8 @@
       null,
       [0.06, 0.033, 0.31, 0.075],
       [0.055, 0.134, 0.174, 0.28, 0.397],
-      ["Acid|215.05|1|10|2.15 g", "EtOH||||", "H₂SO₄||||1 mL"],
-      [
-        "Dissolve the acid in ethanol. Add concentrated sulfuric acid.",
-        "Reflux for about 2 h, evaporate and extract with DCM.",
-      ],
+      ELR.reagentRows[2],
+      ELR.procedures[2],
     ],
     [
       [0.455, 0.124, 0.65, 0.194],
@@ -519,11 +439,8 @@
       null,
       [0.3, 0.51, 0.538, 0.556],
       [0.128, 0.168, 0.286, 0.467, 0.533],
-      ["TosN₃|197.21|1.2||2 mL", "DBU|152.24|~1.2||~1.5 mL", "MeCN||||"],
-      [
-        "Add TosN₃ and DBU in acetonitrile. Leave overnight at room temperature.",
-        "Remove solvent, extract with ethyl acetate and purify by column chromatography (2 g).",
-      ],
+      ELR.reagentRows[3],
+      ELR.procedures[3],
     ],
   ];
   const labLinks = connect("lab", () =>
@@ -537,7 +454,7 @@
     `<table><thead><tr>${map(head.split("|"), (s) => `<th>${s}</th>`)}</tr></thead><tbody>${map(rows, (s) => `<tr>${map(s.split("|"), (v) => `<td>${v || "·"}</td>`)}</tr>`)}</tbody></table>`;
   const plate = (k) =>
     svg(
-      "TLC schematic, starting material, co-spot and product",
+      ELR.tlcAria,
       70,
       100,
       `<rect x="2" y="2" width="66" height="96" fill="none" stroke="${ink}"/>` +
@@ -567,7 +484,7 @@
         i && !k ? [6, 1, 2, 3, 4] : i ? [1, 2, 3, 4, 6] : [1, 3, 4, 5, 6];
       put(
         "hand",
-        `<img loading="lazy" src="assets/nb_${p.id}.jpg" width="831" height="${i ? 1134 : 1152}" alt="Notebook page ${i ? "054" : "180"}">` +
+        `<img loading="lazy" src="${BASE}assets/nb_${p.id}.jpg" width="831" height="${i ? 1134 : 1152}" alt="${fmt(V.notebookAlt, { page: i ? "054" : "180" })}">` +
           map([1 - k, k], (s) =>
             map(i && !s ? [6, 0, 1, 2, 3, 4, 5] : seq(7), (j) => {
               const box = entries[i * 2 + s][j];
@@ -575,7 +492,7 @@
               const [a, b, x, y] = box,
                 n = targets.indexOf(j),
                 link = n < 0 ? (j === 0 ? 0 : 1) : n;
-              return `<button aria-label="Step ${s + 1} ${names[link]}" data-step="${s}" data-box="${j}" ${s === k ? `data-link="${link}" ${n >= 0 ? `data-exit="${x},${ys[n]}"` : ""}` : ""} style="left:${a * 100}%;top:${b * 100}%;width:${(x - a) * 100}%;height:${(y - b) * 100}%">${s === k && n >= 0 ? `<i>${n + 1}</i>` : ""}</button>`;
+              return `<button aria-label="${fmt(V.stepBoxAria, { step: s + 1, name: V.boxNames[names[link]] || names[link] })}" data-step="${s}" data-box="${j}" ${s === k ? `data-link="${link}" ${n >= 0 ? `data-exit="${x},${ys[n]}"` : ""}` : ""} style="left:${a * 100}%;top:${b * 100}%;width:${(x - a) * 100}%;height:${(y - b) * 100}%">${s === k && n >= 0 ? `<i>${n + 1}</i>` : ""}</button>`;
             }),
           ),
       );
@@ -585,23 +502,16 @@
       };
       put(
         "elr",
-        `<b ${i && !k ? 'data-link="0" tabindex="0"' : ""}>Entry ${i ? "054" : "180"}-${k + 1} · ${i ? "2023-03-08" : "2025-01-15"} · Step ${k + 1} of 2</b>` +
+        `<b ${i && !k ? 'data-link="0" tabindex="0"' : ""}>${fmt(ELR.entryFmt, { page: i ? "054" : "180", step: k + 1, date: i ? "2023-03-08" : "2025-01-15" })}</b>` +
           field(
             "structure",
-            `<h4>${step.title}</h4>${scheme(p.structures[k].id, p.structures[k + 1].id)}`,
+            `<h4>${ELR.stepTitles[i][k]}</h4>${scheme(p.structures[k].id, p.structures[k + 1].id)}`,
           ) +
-          (i
-            ? field(
-                "reagents",
-                k ? "TosN₃ and DBU in MeCN" : "EtOH and concentrated H₂SO₄",
-              )
-            : "") +
+          (i ? field("reagents", ELR.page2Reagents[k]) : "") +
           field(
             i ? "stoich" : "reagents",
-            table("Reagent|MW|equiv|mmol|mass/vol", entry[8]) +
-              (i && k
-                ? '<div class="caption">(1.5 mL ≈ 1.0 eq at 10 mmol; notebook lists 1.2 eq)</div>'
-                : ""),
+            table(ELR.reagentHead, entry[8]) +
+              (i && k ? `<div class="caption">${ELR.dbuNote}</div>` : ""),
           ) +
           field(
             "conditions",
@@ -610,29 +520,26 @@
           field(
             "analytics",
             i
-              ? "No TLC or LC-MS recorded"
-              : `<div class="plate">${plate(k)} TLC schematic ${k ? "" : " · PE/EA 5:1"} · LC-MS checked</div>`,
+              ? ELR.noTlc
+              : `<div class="plate">${plate(k)} ${k ? ELR.tlcStep2 : ELR.tlcStep1}</div>`,
           ) +
           field(
             "yield",
-            `<strong class="mark">${step.reported ? step.reported + "% reported" + (i ? ", basis unspecified" : "") : "No separate yield"}</strong>`,
+            `<strong class="mark">${step.reported ? fmt(i ? ELR.yieldUnspecified : ELR.yieldReported, { y: step.reported }) : ELR.yieldNone}</strong>`,
           ),
       );
       const strings = [...p.structures.map((s) => s.smiles), step.reaction];
       put(
         "ledgerSmiles",
-        "<b>Canonical SMILES</b>" +
+        `<b>${V.canonicalSmilesLabel}</b>` +
           map(
             [
-              "Substrate",
-              "Intermediate",
-              "Product",
-              step.reconstructed
-                ? "Reaction SMILES (reconstructed)"
-                : "Reaction SMILES",
+              ...V.smilesRows.slice(0, 3),
+              V.smilesRows[step.reconstructed ? 4 : 3],
             ],
+
             (label, j) =>
-              `<div>${label}<code>${strings[j]}</code><button>Copy</button></div>`,
+              `<div>${label}<code>${strings[j]}</code><button>${V.copyShort}</button></div>`,
           ),
       );
       $("#ledgerSmiles")
@@ -644,10 +551,10 @@
                 await navigator.clipboard.writeText(strings[j]);
               } catch {
                 getSelection().selectAllChildren(b.previousElementSibling);
-                b.textContent = "Selected";
+                b.textContent = V.selectedShort;
                 return;
               }
-              b.textContent = "Copied";
+              b.textContent = V.copied;
             }),
         );
       for (const b of $("#hand").querySelectorAll("button"))
@@ -664,35 +571,19 @@
     0, 8.8, 5.5, 14.6, 4.9, 16.6, 1, 22.9, 2.7, 18.1, -6.8, 20.5, -3.5, 7,
     -32.9,
   ];
-  const roles = [
-    "Pd(0) tris(isocyanide)",
-    "O₂ binds, tBuNC leaves",
-    "Peroxo complex",
-    "Amide proton transfer",
-    "Hydroperoxo complex",
-    "H₂O₂ release",
-    "Bis(amidate) complex",
-    "Highest peak · isocyanide insertion",
-    "Carbamimidoyl Pd(II)",
-    "Acyl migration",
-    "Resting state",
-    "CMD C-H cleavage · amide leaves",
-    "Cyclopalladated intermediate",
-    "Reductive elimination",
-    "Product release · tBuNC restores Pd(0)",
-  ];
+  const roles = V.roles;
+
   const label = (i) => "5-" + (237 + (i % 14)) + (i % 2 ? "ts" : "");
-  const overall = "Overall aerobic Pd(0)/Pd(II) C-H annulation";
+  const overall = V.overallTitle;
   const scan = (i) =>
-    `<img src="assets/fig528-${i}.png" width="${D.bookSizes[i][0]}" height="${D.bookSizes[i][1]}" alt="${i === 15 ? "Overall reaction" : label(i)}">`;
+    `<img src="${BASE}assets/fig528-${i}.png" width="${D.bookSizes[i][0]}" height="${D.bookSizes[i][1]}" alt="${i === 15 ? overall : label(i)}">`;
   put(
     "clues",
     map(
       [[15], [7, 9, 11, 13], [0, 6, 10, 12]],
       (band, j) =>
-        `<div><b>${["Overall reaction", "Transition states", "Intermediates"][j]}</b><div class="band">${map(band, (i) => `<button data-state="${i % 15}" data-point="${i % 15}" aria-label="${i === 15 ? overall : label(i)}" title="${i === 15 ? overall : label(i)}">${scan(i)}${i === 15 ? "" : label(i)}</button>`)}</div></div>`,
-    ) +
-      `<div>Yu Lan describes aerobic Pd(0)/Pd(II) oxidative coupling in dioxane at 80 °C (Wiley-VCH 2021, Fig. 5.28, p. 213, after Dang et al., JACS 2016, 138, 2712). The profile uses M06-L/6-311++G(d,p)(SDD)/SMD(dioxane)//B3LYP/6-31G(d,p)(SDD).</div>`,
+        `<div><b>${V.clueTitles[j]}</b><div class="band">${map(band, (i) => `<button data-state="${i % 15}" data-point="${i % 15}" aria-label="${i === 15 ? overall : label(i)}" title="${i === 15 ? overall : label(i)}">${scan(i)}${i === 15 ? "" : label(i)}</button>`)}</div></div>`,
+    ) + `<div>${V.bookCredit}</div>`,
   );
   const X = (i) => 46 + i * 31,
     Y = (e) => 26 + (25 - e) * 3.65,
@@ -712,7 +603,7 @@
   put(
     "network",
     svg(
-      "Catalytic turnover",
+      V.cycleH4,
       514,
       81,
       line(46, 18, 480, 18) +
@@ -728,7 +619,7 @@
   put(
     "profile",
     svg(
-      "Free energy",
+      V.dftTitle,
       514,
       274,
       map(
@@ -753,8 +644,7 @@
             dot(x, y, 4, paper, c) +
             txt(x, y + (i % 2 ? -10 : 18), energy(i), 12, "middle", c),
         ),
-    ) +
-      "<b class='dark'>5-244ts · highest peak +22.9 kcal/mol</b><br>5-247 → 5-248ts · energetic span 27.3 kcal/mol (CMD C-H cleavage)",
+    ) + `<b class="dark">${V.peakLine}</b><br>${V.spanLine}`,
   );
   function show(i) {
     active = (i + 15) % 15;
@@ -762,11 +652,11 @@
     const [amide, isonitrile, product] = D.bookOrganic;
     const organic =
       active === 14
-        ? "Product · " + product
+        ? V.organicLabels.product + " · " + product
         : [3, 5, 11].includes(active)
-          ? "Amide · " + amide
+          ? V.organicLabels.amide + " · " + amide
           : [0, 1, 7].includes(active)
-            ? "tBuNC · " + isonitrile
+            ? V.organicLabels.isonitrile + " · " + isonitrile
             : "";
     put(
       "state",
@@ -782,7 +672,7 @@
   function stop() {
     clearInterval(timer);
     timer = null;
-    $("#playPath").textContent = "Play cycle";
+    $("#playPath").textContent = V.playCycle;
   }
   function choose(i) {
     stop();
@@ -804,7 +694,7 @@
   $("#playPath").onclick = () => {
     if (timer) return stop();
     $("#phases").firstChild.click();
-    $("#playPath").textContent = "Pause cycle";
+    $("#playPath").textContent = V.pauseCycle;
     timer = setInterval(() => show(active + 1), 1100);
   };
   connect("mech", () => Array.from($("#clues").children, (x) => [x]), [

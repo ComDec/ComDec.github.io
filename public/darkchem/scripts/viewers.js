@@ -254,7 +254,7 @@ const Viewers = (() => {
       map(
         D.scanWall,
         ({ box: [x, y, w, h], name }, i) =>
-          `<button aria-label="${name}" data-point="${i}" style="grid-area:${1 + y / 120}/${1 + x / 120}/span ${h / 120}/span ${w / 120}"></button>`,
+          `<button aria-label="${wallName(i)} · ${wallKind(D.scanWall[i])}" data-point="${i}" style="grid-area:${1 + y / 120}/${1 + x / 120}/span ${h / 120}/span ${w / 120}"></button>`,
       ),
     );
     function preview(i) {
@@ -296,7 +296,7 @@ const Viewers = (() => {
           (H * h) / 840,
         );
       }
-      $("#structured").textContent = `${count} / 52 structured`;
+      $("#structured").textContent = fmt(verifyCopy.structuredFmt, { count });
       if (progress < 1) {
         c.fillStyle = color("dark");
         c.fillRect(x - 1, 0, 2, h);
@@ -370,7 +370,7 @@ const Viewers = (() => {
     new IntersectionObserver(
       ([e], io) => {
         if (e.isIntersecting) {
-          img.src = "assets/scan_wall_raw.webp";
+          img.src = BASE + "assets/scan_wall_raw.webp";
           io.disconnect();
         }
       },
@@ -395,8 +395,8 @@ const Viewers = (() => {
   };
   function molecule(id) {
     const root = $("#" + id);
-    root.innerHTML = `<canvas tabindex="0" role="img" aria-label="3D GFN2-xTB geometry. Drag or use arrow keys to rotate."></canvas>
- <div class="viewTools"><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button><button>Reset view</button><button aria-pressed="false">Orbit</button></div>`;
+    root.innerHTML = `<canvas tabindex="0" role="img" aria-label="${verifyCopy.viewer3dAria}"></canvas>
+ <div class="viewTools"><button aria-label="${verifyCopy.zoomOut}">−</button><button aria-label="${verifyCopy.zoomIn}">+</button><button>${verifyCopy.resetView}</button><button aria-pressed="false">${verifyCopy.orbit}</button></div>`;
     const el = root.querySelector("canvas"),
       [out, into, reset, spin] = root.querySelectorAll("button");
     let yaw = 0,
@@ -548,7 +548,18 @@ const Viewers = (() => {
       },
     );
     el.onkeydown = (e) => {
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "-", "="].includes(e.key)) return;
+      if (
+        ![
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "+",
+          "-",
+          "=",
+        ].includes(e.key)
+      )
+        return;
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "+" || e.key === "=") return into.click();
@@ -574,7 +585,7 @@ const Viewers = (() => {
     spin.onclick = () => {
       orbit = !orbit;
       spin.setAttribute("aria-pressed", orbit);
-      spin.textContent = orbit ? "Stop orbit" : "Orbit";
+      spin.textContent = orbit ? verifyCopy.stopOrbit : verifyCopy.orbit;
       wake();
     };
     return {
@@ -625,7 +636,7 @@ const Viewers = (() => {
       "MACE-OMol 3D",
       null,
       "EE-Net",
-    ];
+    ].map(localizedModel);
     const ranking = $("#ranking");
     let active = [],
       dragging = false,
@@ -640,14 +651,19 @@ const Viewers = (() => {
       canvas.dataset.target = target;
       if (!dragging && !rangeActive)
         slider.value = (playing ? u : target) * 250;
-      const summary = `${n.toLocaleString("en-US")} reactions · EE-Net ${series[18].spline.at(u).toFixed(3)} · Mean ${series[17].spline.at(u).toFixed(3)} kcal/mol${Number.isInteger(u) ? "" : " (interpolated)"}`;
+      const summary = fmt(netCopy.scalingSummary, {
+        n: n.toLocaleString("en-US"),
+        dc: series[18].spline.at(u).toFixed(3),
+        mean: series[17].spline.at(u).toFixed(3),
+        interp: Number.isInteger(u) ? "" : netCopy.scalingInterp,
+      });
       slider.setAttribute("aria-valuetext", summary);
       $("#scaleValue").textContent = summary;
       buttons.forEach((b, i) => b.setAttribute("aria-pressed", target === i));
     }
     function pause() {
       playing = false;
-      play.textContent = "Play scaling";
+      play.textContent = netCopy.playScaling;
       target = u;
       velocity = 0;
     }
@@ -693,7 +709,7 @@ const Viewers = (() => {
           g.stroke();
         }
         g.font = font(12);
-        g.fillText("MAE (kcal/mol) · lower is better", 4, 16);
+        g.fillText(netCopy.scalingYAxis, 4, 16);
         g.textAlign = "center";
         D.dev_x.forEach((v, i) => g.fillText(v + "k", X(i), h - 9));
         series.forEach(({ spline }, i) => {
@@ -795,7 +811,7 @@ const Viewers = (() => {
       }
       for (const i of [17, 18]) {
         const v = series[i].spline.at(u),
-          label = (i === 17 ? "Mean " : "EE-Net ") + v.toFixed(3);
+          label = (i === 17 ? netCopy.scalingMean : "EE-Net ") + v.toFixed(3);
         c.font = font(11, "mono");
         const W = c.measureText(label).width + 12;
         const a = x + W + 9 > w ? x - W - 9 : x + 9,
@@ -874,7 +890,7 @@ const Viewers = (() => {
     }
     function scrub(v) {
       playing = false;
-      play.textContent = "Play scaling";
+      play.textContent = netCopy.playScaling;
       target = Math.max(0, Math.min(4, v));
       if (reduced.matches) {
         u = target;
@@ -969,7 +985,7 @@ const Viewers = (() => {
       playing = true;
       velocity = 0;
       target = 4;
-      play.textContent = "Pause scaling";
+      play.textContent = netCopy.pauseScaling;
       sync();
       wake();
     };
