@@ -1,0 +1,111 @@
+/* Hallmark · v2.0.0 · project: DarkChem · copy: verbatim · theme: custom (by request) · idea: "The darkness is the empty parchment where failed experiments are missing" · vibe: "calm editorial scientific monograph with live chemistry" · paper: light · display: roman-serif · accent: chromatic-terracotta · posture: restrained · axes: light/roman-serif/chromatic-terracotta · hero: stacked-editorial-strip · nav: single-row-editorial · footer: typographic-colophon */
+/* Hallmark · pre-emit critique: P5 H5 E4 S5 R5 V5 · weakest: E, keeping five rich scientific interactives within clean hairline chrome without dashboard bloat; solved by capping figure chrome to 1px top rules, underline segment switches, and zero cards */
+/* Hallmark · waive 65 · prompt explicitly specifies Anthropic technical blog style (warm parchment, editorial serif, terracotta accent) · Anthropic editorial aesthetic is the user's explicit visual specification for this DarkChem research blog */
+/* Hallmark · waive 80 · DarkChem catalysis RDKit atom and bond paths · DarkChem displays the actual catalysis structures from measured wells and the CBS benchmark */
+/* Hallmark · waive 82 · each of the hundred enantiomeric excess marks is an empirical quantile · DarkChem compares enantiomeric excess distributions across two sources */
+/* Hallmark · waive 39b · each of the five DarkChem EE-Net stage buttons contains an interactive diagram · the DarkChem drawing must respond to click and keyboard input for pocket isolation and stage selection */
+/* Hallmark · waive 59 · Seven sections use the requested 120px figure-to-heading gap · DarkChem keeps identical spacing between catalysis figures and the next section so the long article has a consistent reading rhythm */
+:root {
+  --color-ag:#9DA7B4;
+  --color-p:#D67B28;
+  --color-f:#4F9A65;
+  --color-s:#C9A227;
+  --color-si:#6D7B82;
+  --color-teal: oklch(47% 0.072 207);
+  --color-plum: oklch(47% 0.085 320);
+  --color-ochre: oklch(52% 0.103 78);
+  --color-rose: oklch(52% 0.095 5);
+  --color-leaf: oklch(41% 0.059 139);
+  --color-leaf-soft: oklch(94% 0.018 139);
+  --color-carbon: oklch(27% 0.005 85);
+  --color-oxygen: oklch(58% 0.16 36);
+  --color-rust: oklch(49% 0.12 43);
+  --color-hydrogen: oklch(82% 0.014 85);
+  --color-clear: oklch(19% 0.004 85 / 0);
+
+  --color-sage: oklch(57.8% 0.052 139);
+  --color-margin: oklch(64.5% 0.138 38 / 0.22);
+  --color-paper: oklch(98.1% 0.006 88);
+  --color-paper-2: oklch(96.4% 0.009 88);
+  --color-stone: oklch(92.4% 0.012 85);
+  --color-ink: oklch(19.2% 0.004 85);
+  --color-ink-2: oklch(45.5% 0.007 85);
+  --color-muted: oklch(54% 0.007 85);
+  --color-rule: oklch(19.2% 0.004 85 / 0.12);
+  --color-rule-strong: oklch(19.2% 0.004 85 / 0.24);
+  --color-dark: oklch(64.5% 0.138 38);
+  --color-dark-deep: oklch(57.2% 0.146 36);
+  --color-dark-text: oklch(46.2% 0.132 36);
+  --color-dark-soft: oklch(95.4% 0.018 42);
+  --color-published: oklch(45.5% 0.007 85);
+  --color-model: oklch(49.5% 0.082 238);
+  --color-model-soft: oklch(94.6% 0.015 238);
+  --color-accent: oklch(46.2% 0.132 36);
+  --color-accent-ink: var(--color-paper);
+  --color-focus: oklch(56% 0.185 38);
+  --font-display: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  --font-body: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  --font-ui: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
+  --measure: 680px;
+  --breakout: 1060px;
+  --max-shell: 1360px;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/0.ttf) format("truetype");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/1.ttf) format("truetype");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(../fonts/2.ttf) format("truetype");
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(../fonts/3.ttf) format("truetype");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(../fonts/4.ttf) format("truetype");
+}
+@font-face {
+  font-family: "Source Serif 4";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(../fonts/5.ttf) format("truetype");
+}
+
+#chain,
+#scaling,
+#drug {
+  --signal: var(--color-model);
+}

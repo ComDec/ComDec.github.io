@@ -1,0 +1,83 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  overflow-x: clip;
+  scrollbar-color: var(--color-muted) var(--color-paper);
+  caret-color: var(--color-dark-text);
+}
+body {
+  margin: auto;
+  max-width: var(--max-shell);
+  padding: 0 var(--space-lg);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: 20px/1.62 var(--font-body);
+}
+::selection {
+  background: var(--color-dark-soft);
+  color: var(--color-dark-text);
+}
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+a,
+button {
+  color: inherit;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+button {
+  background: none;
+  border: 0;
+  font: inherit;
+  padding: var(--space-xs) 0;
+  cursor: pointer;
+  text-align: left;
+  border-bottom: 1px solid var(--color-rule);
+}
+button:disabled {
+  color: var(--color-muted);
+  cursor: default;
+}
+a:hover,
+button:hover,
+button:active,
+a:active,
+button[aria-pressed="true"] {
+  color: var(--signal, var(--color-dark-text));
+  border-color: currentColor;
+}
+h1,
+h2,
+h3 {
+  font: 400 1em/1.09 var(--font-display);
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  margin: 0;
+}
+svg {
+  width: 100%;
+  display: block;
+  fill: currentColor;
+  overflow: visible;
+}
+svg text {
+  font-family: var(--font-ui);
+  text-anchor: middle;
+}
+[hidden] {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
