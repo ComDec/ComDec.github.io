@@ -45,7 +45,7 @@ const Viewers = (() => {
   const color = (k) => style.getPropertyValue("--color-" + k).trim();
   const font = (size, f = "ui") =>
     size + "px " + style.getPropertyValue("--font-" + f);
-  function surface(canvas) {
+  function surface(canvas, preserve = false) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       d = Math.min(2, devicePixelRatio);
@@ -58,7 +58,7 @@ const Viewers = (() => {
     }
     const c = canvas.getContext("2d");
     c.setTransform(W / w, 0, 0, H / h, 0, 0);
-    c.clearRect(0, 0, w, h);
+    if (!preserve) c.clearRect(0, 0, w, h);
     return { c, w, h, d };
   }
   function drag(el, start, move) {
@@ -104,35 +104,84 @@ const Viewers = (() => {
       if ((!e.detail || !suppressClick) && e.target.matches("button"))
         inspect(+e.target.dataset.point, preview, e.target);
     };
+    const layer = document.createElement("canvas"),
+      mask = layer.getContext("2d");
+    let target = null,
+      velocity = 0;
+    let previousX, previousSize, previousCount;
     function paint() {
-      slider.value = progress * 100;
-      const s = surface($("#scanBeam"));
+      slider.value = (target ?? progress) * 100;
+      const s = surface($("#scanBeam"), true);
       if (!s || !ready) return;
       const { w, h, c } = s,
         x = w * progress;
-      let count = 0;
-      for (let {
-        box: [a, b, W, H],
-      } of D.scanWall) {
-        let done = a + W / 2 <= progress * 1680;
-        if (done) count++;
-        c.drawImage(
-          done ? cleanImg : rawImg,
-          a * 2,
-          b * 2,
-          W * 2,
-          H * 2,
-          (a * w) / 1680,
-          (b * h) / 840,
-          (W * w) / 1680,
-          (H * h) / 840,
+      const count = D.scanWall.filter(
+        ({ box: [a, , W] }) => a + W / 2 <= progress * 1680,
+      ).length;
+      if (count !== previousCount) {
+        $("#structured").textContent = fmt(verifyCopy.structuredFmt, { count });
+        previousCount = count;
+      }
+      // Outside the union of the previous and current sweep the pixels are unchanged.
+      const size = [w, h, c.canvas.width, c.canvas.height].join("/");
+      const left =
+        size === previousSize
+          ? Math.max(0, Math.floor(Math.min(x, previousX)) - 46)
+          : 0;
+      const right =
+        size === previousSize
+          ? Math.min(w, Math.ceil(Math.max(x, previousX)) + 6)
+          : w;
+      previousSize = size;
+      previousX = x;
+      function clip(ctx) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(left, 0, right - left, h);
+        ctx.clip();
+      }
+      clip(c);
+      c.drawImage(rawImg, 0, 0, w, h);
+      if (progress >= 0.999) {
+        c.drawImage(cleanImg, 0, 0, w, h);
+        c.restore();
+        return;
+      }
+      if (progress > 0) {
+        if (
+          layer.width !== c.canvas.width ||
+          layer.height !== c.canvas.height
+        ) {
+          layer.width = c.canvas.width;
+          layer.height = c.canvas.height;
+        }
+        mask.setTransform(c.getTransform());
+        clip(mask);
+        mask.globalCompositeOperation = "source-over";
+        mask.drawImage(cleanImg, 0, 0, w, h);
+        const fade = mask.createLinearGradient(
+          Math.max(0, x - 36),
+          0,
+          Math.min(w, x + 4),
+          0,
         );
+        fade.addColorStop(0, color("ink"));
+        fade.addColorStop(1, "transparent");
+        mask.globalCompositeOperation = "destination-in";
+        mask.fillStyle = fade;
+        mask.fillRect(0, 0, w, h);
+        mask.restore();
+        c.drawImage(layer, 0, 0, w, h);
       }
-      $("#structured").textContent = fmt(verifyCopy.structuredFmt, { count });
-      if (progress < 1) {
-        c.fillStyle = color("dark");
-        c.fillRect(x - 1, 0, 2, h);
-      }
+      c.globalAlpha = Math.min(1, (1 - progress) / 0.06);
+      const glow = c.createLinearGradient(x, 0, x - 44, 0);
+      glow.addColorStop(0, color("scan-glow"));
+      glow.addColorStop(1, "transparent");
+      c.fillStyle = glow;
+      c.fillRect(x - 44, 0, 44, h);
+      c.fillStyle = color("beam");
+      c.fillRect(x - 1, 0, 2, h);
+      c.restore();
     }
     let elapsed = 0;
     const wake = schedule(el, (dt) => {
@@ -141,8 +190,26 @@ const Viewers = (() => {
         progress = 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, elapsed / 2.8));
         running = elapsed < 2.8;
       }
+      if (target !== null) {
+        const error = progress - target,
+          decay = Math.exp(-18 * dt),
+          v = velocity + 18 * error;
+        progress = target + (error + v * dt) * decay;
+        velocity = (velocity - 18 * v * dt) * decay;
+        if (
+          Math.abs(progress - target) < 0.0001 &&
+          Math.abs(velocity) < 0.002
+        ) {
+          progress = target;
+          target = null;
+          velocity = 0;
+        }
+      }
       paint();
-      return running && !$("#distill").classList.contains("paused");
+      return (
+        target !== null ||
+        (running && !$("#distill").classList.contains("paused"))
+      );
     });
     new MutationObserver(() => {
       el.closest(".act").parentElement.classList.toggle(
@@ -154,12 +221,19 @@ const Viewers = (() => {
     function set(v) {
       started = true;
       running = false;
-      progress = Math.max(0, Math.min(1, v));
+      target = Math.max(0, Math.min(1, v));
+      if (!reduced.matches) return wake();
+      progress = target;
+      target = null;
+      velocity = 0;
       paint();
     }
     slider.oninput = () => set(+slider.value / 100);
     $("#again").onclick = () => {
-      set(reduced.matches ? 1 : 0);
+      started = true;
+      target = null;
+      velocity = 0;
+      progress = reduced.matches ? 1 : 0;
       elapsed = 0;
       running = !reduced.matches;
       wake();
@@ -218,6 +292,7 @@ const Viewers = (() => {
     O: "oxygen",
     H: "hydrogen",
     N: "model",
+    Pd: "gold",
     Rh: "teal",
     Si: "si",
     Ag: "ag",
@@ -248,8 +323,14 @@ const Viewers = (() => {
       const { c, w, h } = s;
       function render(g) {
         const { coords, elements, bonds } = g;
-        const radius = Math.max(...coords.map((p) => Math.hypot(...p))) + 0.45;
-        const scale = (zoom * Math.min(w, h) * 0.47) / radius;
+        const radius =
+          g.radius || Math.max(...coords.map((p) => Math.hypot(...p))) + 0.45;
+        const scale =
+          zoom *
+          0.47 *
+          (g.transfer
+            ? Math.min(w / g.extent[0], h / g.extent[1])
+            : Math.min(w, h) / radius);
         const ca = Math.cos(yaw),
           sa = Math.sin(yaw),
           cb = Math.cos(pitch),
@@ -258,7 +339,13 @@ const Viewers = (() => {
           const v = z * ca - x * sa;
           const r =
             scale *
-            ({ H: 0.18, Rh: 0.48, Si: 0.4, Br: 0.39 }[elements[i]] || 0.31);
+            ({
+              Pd: 0.56,
+              H: i === g.transfer?.polarH[0] ? 0.29 : 0.18,
+              Rh: 0.48,
+              Si: 0.4,
+              Br: 0.39,
+            }[elements[i]] || 0.31);
           return {
             x: w / 2 + scale * (x * ca + z * sa),
             y: h / 2 - scale * (y * cb - v * sb),
@@ -279,7 +366,7 @@ const Viewers = (() => {
           if (omit.has(i)) return;
           const symbol = elements[i],
             paint = color(palette[symbol]),
-            core = ["Rh", "Si", "Ag"].includes(symbol);
+            core = ["Pd", "Rh", "Si", "Ag"].includes(symbol);
           if (core) {
             c.fillStyle = paint;
             c.globalAlpha = 0.14;
@@ -307,8 +394,8 @@ const Viewers = (() => {
               c.beginPath();
               c.arc(x, y, r, 0, Math.PI * 2);
               c.fill();
-              if (core) {
-                c.fillStyle = color("paper");
+              if (core || i === g.transfer?.polarH[0]) {
+                c.fillStyle = color(symbol === "H" ? "ink" : "paper");
                 c.textAlign = "center";
                 c.textBaseline = "middle";
                 c.font = font(Math.max(10, r * 0.82));
@@ -361,6 +448,43 @@ const Viewers = (() => {
             },
           ]);
         }
+        for (const { a, b, kind } of g.transfer?.active_bonds || []) {
+          const breaking = kind === "break",
+            u = breaking ? 1 - g.s : g.s;
+          const p = pts[a],
+            q = pts[b],
+            dx = q.x - p.x,
+            dy = q.y - p.y,
+            len = Math.hypot(dx, dy);
+          const smooth = (t) => {
+            t = Math.max(0, Math.min(1, t));
+            return t * t * (3 - 2 * t);
+          };
+          const solid = smooth((u - 0.5) / 0.42),
+            alpha = smooth((u - 0.05) / 0.45);
+          if (len <= p.r + q.r) continue;
+          shapes.push([
+            Infinity,
+            () => {
+              c.save();
+              c.translate(p.x, p.y);
+              c.rotate(Math.atan2(dy, dx));
+              c.globalAlpha = breaking ? alpha : 0.13 + 0.87 * alpha;
+              c.lineWidth = Math.max(2, scale * 0.14);
+              c.strokeStyle = color(breaking ? "beam" : "model");
+              const period = (len - p.r - q.r) / 3;
+              c.setLineDash([
+                period * (0.6 + 0.4 * solid),
+                period * 0.4 * (1 - solid),
+              ]);
+              c.beginPath();
+              c.moveTo(p.r, 0);
+              c.lineTo(len - q.r, 0);
+              c.stroke();
+              c.restore();
+            },
+          ]);
+        }
         shapes.sort((a, b) => a[0] - b[0]).forEach((s) => s[1]());
       }
       el.dataset.yaw = yaw;
@@ -381,6 +505,23 @@ const Viewers = (() => {
         wake();
       },
     );
+    let origin, dragMoved;
+    el.addEventListener("pointerdown", (e) => {
+      origin = [e.clientX, e.clientY];
+      dragMoved = false;
+      el.dataset.dragged = "false";
+    });
+    const trackDrag = (e) => {
+      if (origin)
+        dragMoved ||= Math.hypot(e.clientX - origin[0], e.clientY - origin[1]) >= 5;
+    };
+    el.addEventListener("pointermove", trackDrag);
+    el.addEventListener("pointerup", (e) => {
+      trackDrag(e);
+      el.dataset.dragged = String(dragMoved);
+      origin = null;
+    });
+    el.addEventListener("pointercancel", () => (origin = null));
     el.onkeydown = (e) => {
       if (
         ![
@@ -423,6 +564,37 @@ const Viewers = (() => {
       wake();
     };
     return {
+      morph(traj, s) {
+        const i = Math.min(3, Math.floor(4 * s)),
+          f = 4 * s - i;
+        const coords = traj.frames[i].map((p, j) =>
+          p.map((x, k) => x + (traj.frames[i + 1][j][k] - x) * f),
+        );
+        const radius =
+          geometry?.transfer === traj
+            ? geometry.radius
+            : Math.max(...traj.frames.flat().map((p) => Math.hypot(...p))) +
+              0.4;
+        const extent =
+          geometry?.transfer === traj
+            ? geometry.extent
+            : [0, 1].map(
+                (k) =>
+                  Math.max(...traj.frames.flat().map((p) => Math.abs(p[k]))) +
+                  0.4,
+              );
+        geometry = {
+          coords,
+          radius,
+          extent,
+          s,
+          transfer: traj,
+          bonds: traj.static_bonds,
+          elements: traj.elements,
+          polarH: traj.polarH,
+        };
+        wake();
+      },
       show(g) {
         if (!g) {
           if (orbit) spin.click();

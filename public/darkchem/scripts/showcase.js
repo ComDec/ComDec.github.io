@@ -3,7 +3,7 @@
   const V = verifyCopy,
     ELR = window.DARKCHEM_COPY.en.secVerify;
   const flip = (front, back) =>
-    `<div class="flip grow"><div class="inner"><button class="face front">${front}</button><div class="face back" inert><button class="reverse" aria-label="${V.flipBackAria}">↺</button>${back}</div></div></div>`;
+    `<div class="flip grow"><div class="inner"><button class="face front">${front}</button><div class="face back" inert><button class="reverse" aria-label="${V.flipBackAria}">↺</button>${back}<small class="flipHint">${V.flipHintBack}</small></div></div></div>`;
   function turn(card, on, focus = true) {
     card.toggleAttribute("data-flipped", on);
     card.querySelector(".front").inert = on;
@@ -58,7 +58,7 @@
             "si",
             '<div id="slivers"></div>',
             tabs("format", [V.recordTab, V.jsonTab]) +
-              `<div id="record"><div id="fields"></div>${flip("", `<select id="library" aria-label="${V.siSelectAria}">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><div id="si3d"></div><label><input type="checkbox" id="siH" checked> ${V.hideNonPolarH}</label><div id="siIdentity"></div>`)}</div><pre id="ord" hidden></pre>`,
+              `<div id="record"><div id="fields"></div><div class="ligand-pair grow">${map(["si", "partner"], (id) => flip("", `<div class="ligView" id="${id}3d"></div><div class="ligInfo" id="${id}Identity"></div>`))}</div><div class="foot"><select id="library" title="${V.browseAll12}" aria-label="${V.siSelectAria}">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><label><input type="checkbox" id="siH" checked> ${V.hideNonPolarH}</label></div></div><pre id="ord" hidden></pre>`,
           ),
       ) +
       act(
@@ -83,7 +83,9 @@
         spread(
           "mech",
           '<div id="clues"></div>',
-          `<h4>${V.cycleH4}</h4>${tabs("phases", V.phases)}<div id="network"></div><b>${V.dftTitle}</b><div id="profile" class="grow"></div><div id="state"></div><div class="row foot"><button id="backStep">${V.stepBack}</button><button id="nextStep">${V.stepNext}</button><button id="playPath">${V.playCycle}</button><input aria-label="${V.coordAria}" id="coordinate" type="range" min="0" max="14"></div>`,
+          tabs("phases", V.mechTabs) +
+            tabs("mechView", V.mechViewTabs) +
+            `<div id="profile"></div><div id="transfer" class="grow"><small>${V.xtbPathNote}</small><div id="ts3d"></div><div id="readout"><b id="phase"></b><div id="distances"></div></div></div><pre id="graph" class="grow" hidden></pre><div class="row foot"><button id="playPath">${V.playTransfer}</button><input aria-label="${V.coordAria}" id="coordinate" type="range" min="0" max="1000" value="500"><label><input type="checkbox" id="tsH" checked> ${V.hideNonPolarH}</label></div>`,
         ),
       ),
   );
@@ -182,25 +184,66 @@
         : $("#fields").querySelectorAll(".field")[i],
     ]),
   );
-  const siViewer = Viewers.molecule("si3d");
-  siViewer.hide(true);
-  $("#siH").onchange = (e) => siViewer.hide(e.target.checked);
-  function conform(id) {
-    const g = D.siGeometries[id];
-    $("#library").value = id;
-    siViewer.show({ ...g, elements: g.atoms });
-    identity(
-      "siIdentity",
-      fmt(V.siGeoInfo, {
-        id,
-        label: g.label,
-        formula: g.formula,
-        mw: g.mw.toFixed(2),
-      }),
-      g.canonical,
-    );
+  document.querySelectorAll(".flip .back").forEach((back) =>
+    back.addEventListener("click", (e) => {
+      if (
+        e.target.closest("button, select, input, label, a, code, .viewTools") ||
+        e.target.matches('canvas[data-dragged="true"]')
+      )
+        return;
+      back.querySelector(".reverse").click();
+    }),
+  );
+  const viewers = ["si", "partner"].map((id) => Viewers.molecule(id + "3d"));
+  const hide = () => viewers.forEach((view) => view.hide($("#siH").checked));
+  hide();
+  $("#siH").onchange = hide;
+  function conform(side, id, name, role, page) {
+    const g = D.siGeometries[id] || D.paired[id],
+      geo = D.geometries[id] || g;
+    const view = viewers[side],
+      card = document.querySelectorAll("#si .flip")[side];
+    if (!side) $("#library").value = id;
+    const info = [
+      g.formula,
+      g.axial_dihedral_deg == null
+        ? ""
+        : V.axialPrefix + " " + g.axial_dihedral_deg.toFixed(1) + "°",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    card.querySelector(".front").innerHTML =
+      `<small>${role}${page ? " · p. S" + page : ""}</small><b>${name}</b>${D.svg[id]}<span>${info}</span><b class="dark">${V.flipFor3D}</b>`;
+    const vector = card.querySelector(".front svg");
+    const bounds = vector.getBBox();
+    if (bounds.width)
+      vector.setAttribute(
+        "viewBox",
+        [
+          bounds.x - 8,
+          bounds.y - 8,
+          bounds.width + 16,
+          bounds.height + 16,
+        ].join(" "),
+      );
+    identity(side ? "partnerIdentity" : "siIdentity", name, g.canonical);
+    card.querySelector(".viewTools").children[2].click();
+    const show = () =>
+      view.show({ ...geo, elements: geo.elements || geo.atoms });
+    if (card.hasAttribute("data-flipped")) show();
+    card.querySelector(".front").onclick = () => {
+      show();
+      turn(card, true);
+    };
+    card.querySelector(".reverse").onclick = () => {
+      turn(card, false);
+      view.show(null);
+    };
   }
-  $("#library").onchange = (e) => conform(e.target.value);
+  $("#library").onchange = (e) => {
+    const g = D.siGeometries[e.target.value];
+    conform(0, g.id, g.label, g.id);
+  };
   bind("cases", (k) => {
     const [, id, name, rid, y, ee, regions] = cases[k],
       system = [
@@ -280,19 +323,20 @@
       null,
       2,
     );
-    const card = $("#si .flip");
-    siViewer.show(null);
-    turn(card, false, false);
-    card.querySelector(".front").innerHTML =
-      `<b>${name} · ${V.axialPrefix} ${g.axial_dihedral_deg.toFixed(1)}°</b>${D.svg[id]}<span>${g.formula} · ${g.mw.toFixed(2)} g/mol</span><b class="dark">${V.flipFor3D}</b>`;
-    card.querySelector(".front").onclick = () => {
-      conform(id);
-      turn(card, true);
-    };
-    card.querySelector(".reverse").onclick = () => {
-      turn(card, false);
-      siViewer.show(null);
-    };
+    document.querySelectorAll("#si .flip").forEach((card, i) => {
+      turn(card, false, false);
+      viewers[i].show(null);
+    });
+    const r = V.pairRoles;
+    conform(0, id, name, k ? r.ligand : r.counteranion, regions[0][0]);
+    conform(
+      1,
+      ...[
+        ["wall_b01_ligand5", "(S,S,S)-Ligand 5", r.coligand, 12],
+        ["M0020", "Ag-(S)-TRIP", r.control, 10],
+        ["M0020_R", "Ag-(R)-TRIP", r.override, 10],
+      ][k],
+    );
     const highlights = new Set(V.siCases[k].highlights);
 
     for (let field of document.querySelectorAll("#fields .field")) {
@@ -315,7 +359,7 @@
   function identity(id, info, smiles) {
     put(
       id,
-      `<div>${info}</div><button>${V.copySmiles}</button> ${V.canonicalSmilesLabel}<code></code>`,
+      `<div>${info}</div><button>${V.copySmiles}</button> ${id === "wallIdentity" ? V.canonicalSmilesLabel : ""}<code></code>`,
     );
     const root = $("#" + id);
     root.querySelector("code").textContent = smiles;
@@ -571,134 +615,169 @@
     0, 8.8, 5.5, 14.6, 4.9, 16.6, 1, 22.9, 2.7, 18.1, -6.8, 20.5, -3.5, 7,
     -32.9,
   ];
-  const roles = V.roles;
-
-  const label = (i) => "5-" + (237 + (i % 14)) + (i % 2 ? "ts" : "");
-  const overall = V.overallTitle;
-  const scan = (i) =>
-    `<img src="${BASE}assets/fig528-${i}.png" width="${D.bookSizes[i][0]}" height="${D.bookSizes[i][1]}" alt="${i === 15 ? overall : label(i)}">`;
+  const steps = ["cmd", "insert", "elim"].map((k) => D.fig528Traj[k]);
+  const sign = (n) => (n > 0 ? "+" : "") + n.toFixed(1);
   put(
     "clues",
-    map(
-      [[15], [7, 9, 11, 13], [0, 6, 10, 12]],
-      (band, j) =>
-        `<div><b>${V.clueTitles[j]}</b><div class="band">${map(band, (i) => `<button data-state="${i % 15}" data-point="${i % 15}" aria-label="${i === 15 ? overall : label(i)}" title="${i === 15 ? overall : label(i)}">${scan(i)}${i === 15 ? "" : label(i)}</button>`)}</div></div>`,
-    ) + `<div>${V.bookCredit}</div>`,
+    map(V.mechClueCards, ([title, body], i) => {
+      const image = (n) =>
+        `<img width="${D.bookSizes[n][0]}" height="${D.bookSizes[n][1]}" src="${BASE}assets/fig528-${n}.png" alt="${n === 15 ? V.overallTitle : "5-" + (237 + n) + "ts"}">`;
+      const art =
+        i === 0
+          ? image(15)
+          : i === 1
+            ? `<div class="band">${map([7, 11, 13], (n) => `<button data-step="${[11, 7, 13].indexOf(n)}">${image(n)}5-${237 + n}ts</button>`)}</div>`
+            : "";
+      return `<div><b>${title}</b>${art}<div>${i === 2 ? body.replace(/5-244ts|5-248ts|27[.]3 kcal\/mol/g, '<span class="mark">$&</span>') : body}</div></div>`;
+    }),
   );
-  const X = (i) => 46 + i * 31,
-    Y = (e) => 26 + (25 - e) * 3.65,
-    phase = (i) => (i < 7 ? 1 : i < 10 ? 2 : i < 13 ? 3 : 4);
-  let active = 7,
-    timer,
-    filter = 0;
-  const energy = (i) => (energies[i] > 0 ? "+" : "") + energies[i].toFixed(1);
-  const marks = (fn) =>
-    map(energies, (e, i) =>
-      pick(
-        i,
-        label(i) + " · " + energy(i) + " · " + roles[i],
-        fn(X(i), Y(e), i, [7, 10, 11].includes(i) ? deep : ink),
-      ),
-    );
-  put(
-    "network",
-    svg(
-      V.cycleH4,
-      514,
-      81,
-      line(46, 18, 480, 18) +
-        `<path d="M480 18 Q510 69 458 69 H46 Q10 69 41 27 l-4 8 m4-8 5 8" fill="none" stroke="${dark}"/>` +
-        marks(
-          (x, y, i, c) =>
-            dot(x, 18, 6, c) +
-            txt(x, 46, 237 + (i % 14), 12) +
-            (i < 14 ? txt(x + 15, 22, "›", 16) : ""),
-        ),
-    ),
-  );
+  const X = (i) => 20 + 32 * i,
+    Y = (e) => 58 - e * 1.68;
   put(
     "profile",
-    svg(
-      V.dftTitle,
-      514,
-      274,
-      map(
-        [25, 10, 0, -10, -20, -35],
-        (e) => txt(29, Y(e) + 4, e, 12, "end") + line(34, Y(e), 501, Y(e)),
-      ) +
-        map(energies.slice(1), (e, i) =>
-          line(X(i) + 9, Y(energies[i]), X(i + 1) - 9, Y(e), ink, 1.6),
-        ) +
-        line(
-          X(10),
-          Y(-6.8),
-          X(10),
-          Y(20.5),
-          dark,
-          2,
-          'stroke-dasharray="4 3"',
-        ) +
-        marks(
-          (x, y, i, c) =>
-            line(x - 10, y, x + 10, y, c, 3) +
-            dot(x, y, 4, paper, c) +
-            txt(x, y + (i % 2 ? -10 : 18), energy(i), 12, "middle", c),
-        ),
-    ) + `<b class="dark">${V.peakLine}</b><br>${V.spanLine}`,
+    `<b>${V.dftTitle}</b>` +
+      svg(
+        V.dftTitle,
+        488,
+        138,
+        `<rect id="shade" width="84" height="138" fill="${dark}" opacity=".09"/>` +
+          line(0, Y(0), 488, Y(0)) +
+          map(
+            energies,
+            (e, i) =>
+              (i
+                ? line(X(i - 1), Y(energies[i - 1]), X(i), Y(e), ink, 1.5)
+                : "") +
+              dot(X(i), Y(e), 3, ink) +
+              txt(X(i), Y(e) + (i % 2 ? -9 : 16), sign(e), 11),
+          ) +
+          `<circle id="cursor" r="6" fill="${dark}" stroke="${paper}"/>` +
+          map(
+            steps,
+            ({ state_indices: [, i] }, j) =>
+              `<rect data-step="${j}" role="button" tabindex="0" aria-label="${V.mechTabs[j]}" x="${X(i) - 39}" width="78" height="138" fill="transparent"/>`,
+          ),
+      ),
   );
-  function show(i) {
-    active = (i + 15) % 15;
-    $("#coordinate").value = active;
-    const [amide, isonitrile, product] = D.bookOrganic;
-    const organic =
-      active === 14
-        ? V.organicLabels.product + " · " + product
-        : [3, 5, 11].includes(active)
-          ? V.organicLabels.amide + " · " + amide
-          : [0, 1, 7].includes(active)
-            ? V.organicLabels.isonitrile + " · " + isonitrile
-            : "";
-    put(
-      "state",
-      scan(active) +
-        `<div><b>${label(active)} · ΔG ${energy(active)} kcal/mol</b><br>${roles[active]}${organic ? `<code>${organic}</code>` : ""}</div>`,
+  const ts = Viewers.molecule("ts3d"),
+    slider = $("#coordinate"),
+    play = $("#playPath");
+  ts.hide(true);
+  $("#tsH").onchange = (e) => ts.hide(e.target.checked);
+  let traj,
+    raf,
+    progress = 0.5;
+  function update(s) {
+    progress = s;
+    slider.value = Math.round(s * 1000);
+    ts.morph(traj, s);
+    const [first] = traj.state_indices,
+      u = 2 * s,
+      i = Math.min(1, Math.floor(u)),
+      f = u - i;
+    $("#cursor").setAttribute("cx", X(first + u));
+    $("#cursor").setAttribute(
+      "cy",
+      Y(traj.energies[i] * (1 - f) + traj.energies[i + 1] * f),
     );
-    document.querySelectorAll("#mech [data-point]").forEach((el) => {
-      const n = +el.dataset.point;
-      el.classList.toggle("current", n === active);
-      el.classList.toggle("muted", !!filter && phase(n) !== filter);
+    const phase = Math.round(u);
+    $("#phase").textContent =
+      V.phaseLabels[phase] +
+      " " +
+      traj.states[phase] +
+      (phase === 1 ? " (" + sign(traj.energies[1]) + ")" : "");
+    const j = Math.min(3, Math.floor(s * 4)),
+      t = s * 4 - j;
+    traj.active_bonds.forEach(({ distances: d }, k) => {
+      $("#length" + k).textContent = (d[j] * (1 - t) + d[j + 1] * t).toFixed(2);
     });
   }
   function stop() {
-    clearInterval(timer);
-    timer = null;
-    $("#playPath").textContent = V.playCycle;
-  }
-  function choose(i) {
-    stop();
-    if (filter && phase((i + 15) % 15) !== filter)
-      $("#phases").firstChild.click();
-    show(i);
+    cancelAnimationFrame(raf);
+    raf = null;
+    play.textContent = V.playTransfer;
   }
   bind("phases", (k) => {
     stop();
-    filter = k;
-    show(k ? [0, 0, 7, 10, 13][k] : active);
+    traj = steps[k];
+    const { states, energies, active_bonds } = traj;
+    const group = (kind) =>
+      active_bonds
+        .filter((b) => b.kind === kind)
+        .map(({ a, b, label, distances: d }) => ({
+          atoms: [a, b],
+          label,
+          angstrom: [d[0], d[2], d[4]],
+        }));
+    $("#graph").textContent = JSON.stringify(
+      {
+        states,
+        literature_DFT_kcal_mol: energies,
+        step_barrier_kcal_mol: +(energies[1] - energies[0]).toFixed(1),
+        cycle_energetic_span_kcal_mol: 27.3,
+        atom_index_base: 0,
+        bonds_breaking: group("break"),
+        bonds_forming: group("form"),
+        geometry_model:
+          "Constrained remote GFN2-xTB 5-frame scan; literature DFT energies shown separately",
+      },
+      null,
+      2,
+    );
+    put(
+      "distances",
+      map(
+        ["break", "form"],
+        (kind, n) =>
+          `<div class="${kind}">${n ? V.bondForm : V.bondBreak} ${map(active_bonds, (b, i) => (b.kind === kind ? `<span>${b.label} <strong id="length${i}"></strong> Å</span>` : ""))}</div>`,
+      ),
+    );
+    $("#shade").setAttribute("x", X(traj.state_indices[1]) - 42);
+    document
+      .querySelectorAll("#mech [data-step]")
+      .forEach((el) => el.setAttribute("aria-pressed", +el.dataset.step === k));
+    $("#ts3d .viewTools").children[2].click();
+    update(0.5);
   });
-  document.querySelectorAll("#mech [data-point]").forEach((el) => {
-    el.onclick = () => choose(+el.dataset.point);
+  document.querySelectorAll("#mech [data-step]").forEach((el) => {
+    el.onclick = () => $("#phases").children[el.dataset.step].click();
+    if (el.tagName === "rect")
+      el.onkeydown = (e) => {
+        if (["Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          el.onclick();
+        }
+      };
   });
-  $("#coordinate").oninput = (e) => choose(+e.target.value);
-  $("#backStep").onclick = () => choose(active - 1);
-  $("#nextStep").onclick = () => choose(active + 1);
-  $("#playPath").onclick = () => {
-    if (timer) return stop();
-    $("#phases").firstChild.click();
-    $("#playPath").textContent = V.pauseCycle;
-    timer = setInterval(() => show(active + 1), 1100);
+  bind("mechView", (i) => {
+    stop();
+    $("#graph").hidden = !i;
+    $("#transfer").hidden = !!i;
+  });
+  slider.onpointerdown = stop;
+  slider.oninput = () => {
+    stop();
+    update(+slider.value / 1000);
+  };
+  function motion() {
+    stop();
+    play.disabled = reduced.matches;
+  }
+  reduced.addEventListener("change", motion);
+  motion();
+  play.onclick = () => {
+    if (raf) return stop();
+    if (reduced.matches) return;
+    const start = performance.now() - progress * 4500;
+    play.textContent = V.pauseTransfer;
+    function frame(now) {
+      update((Math.max(0, now - start) % 4500) / 4500);
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
   };
   connect("mech", () => Array.from($("#clues").children, (x) => [x]), [
-    $("#network"),
     $("#profile"),
+    $("#mech .foot"),
   ])();
 })();

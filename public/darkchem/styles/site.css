@@ -2456,22 +2456,299 @@ tr:not(.scored) .verdict {
   border-radius: 2em;
   font: 500 13px/1.6 var(--font-ui);
 }
-.lang-switch:hover, .lang-switch:focus-visible {
+.lang-switch:hover,
+.lang-switch:focus-visible {
   border-color: currentColor;
   color: var(--color-dark-text);
 }
-:lang(zh-CN):is(header, section) > p { line-height: 1.72; }
-:lang(zh-CN):is(h1,h2,h3) { line-height: 1.28; }
-html:not(.js) .live-only { display: none; }
-noscript img { max-width: 100%; height: auto; display: block; }
-@media(max-width: 640px) {
-  nav { flex-wrap: nowrap; gap: var(--space-2xs); font-size: clamp(10px,2.8vw,13px); }
-  nav a:first-child { width: auto; font-size: clamp(14px,4.1vw,19px); }
-  .lang-switch { font-size: 11px; padding: var(--space-3xs) var(--space-2xs); }
-  :lang(zh-CN):is(header,section) > p { line-height: 1.72; }
+:lang(zh-CN):is(header, section) > p {
+  line-height: 1.72;
 }
-@media(max-width: 350px) {
-  nav { font-size: 9.5px; }
-  nav a:first-child { font-size: 13px; }
+:lang(zh-CN):is(h1, h2, h3) {
+  line-height: 1.28;
 }
-#citation, #resources pre { max-width: 880px; }
+html:not(.js) .live-only {
+  display: none;
+}
+noscript img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+@media (max-width: 640px) {
+  nav {
+    flex-wrap: nowrap;
+    gap: var(--space-2xs);
+    font-size: clamp(10px, 2.8vw, 13px);
+  }
+  nav a:first-child {
+    width: auto;
+    font-size: clamp(14px, 4.1vw, 19px);
+  }
+  .lang-switch {
+    font-size: 11px;
+    padding: var(--space-3xs) var(--space-2xs);
+  }
+  :lang(zh-CN):is(header, section) > p {
+    line-height: 1.72;
+  }
+}
+@media (max-width: 350px) {
+  nav {
+    font-size: 9.5px;
+  }
+  nav a:first-child {
+    font-size: 13px;
+  }
+}
+#citation,
+#resources pre {
+  max-width: 880px;
+}
+
+:is(.flip, .face, canvas, #scan, button, input[type="range"]):focus:not(
+    :focus-visible
+  ) {
+  outline: none;
+}
+.flip .back {
+  cursor: pointer;
+}
+.flipHint {
+  color: var(--color-muted);
+  text-align: center;
+  font-size: 11px;
+}
+.ligand-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+  grid-template-rows: minmax(0, 1fr);
+}
+#record .flip {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+#record {
+  gap: var(--space-xs);
+  min-height: 0;
+}
+#record .face {
+  padding: var(--space-xs);
+  text-align: center;
+  min-height: 0;
+}
+#record .front svg {
+  min-height: 0;
+}
+.ligView,
+#ts3d,
+#transfer:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#record .ligView canvas,
+#ts3d canvas {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+#record .viewTools {
+  gap: var(--space-2xs);
+  font-size: 11px;
+}
+.ligInfo button {
+  color: var(--color-rust);
+}
+#record .foot {
+  display: flex;
+  gap: var(--space-xs);
+  font-size: 12px;
+  align-items: center;
+}
+#library {
+  min-width: 0;
+  flex: 1;
+}
+#clues {
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 830px;
+}
+#clues > div {
+  width: 91%;
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+#clues > div:nth-child(2) {
+  margin-left: 8%;
+  transform: rotate(0.8deg);
+}
+#clues > div:nth-child(3) {
+  margin-left: 2%;
+  transform: rotate(-1deg);
+  font: 16px/1.5 var(--font-body);
+}
+#clues > div:last-child {
+  margin: 0 0 0 7%;
+}
+#clues > div > img {
+  width: 100%;
+  height: auto;
+  max-height: 130px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+#clues b {
+  display: block;
+  margin-bottom: var(--space-xs);
+  font: 600 13px var(--font-ui);
+}
+#clues button[aria-pressed="true"] {
+  border-bottom: 2px solid var(--color-beam);
+}
+#mech .tabs,
+#mech .foot {
+  margin: 0;
+  gap: var(--space-xs);
+  font-size: 12px;
+}
+#phases {
+  display: flex;
+  justify-content: space-between;
+}
+#phases button {
+  white-space: nowrap;
+  line-height: 1.4;
+  text-align: left;
+}
+#profile svg {
+  height: 138px;
+  width: 100%;
+}
+#profile [data-step] {
+  cursor: pointer;
+}
+#profile,
+#transfer,
+#graph {
+  font-size: 13px;
+}
+#graph {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+#readout {
+  font-variant-numeric: tabular-nums;
+  padding: var(--space-xs) 0;
+  border-block: 1px solid var(--color-rule);
+  min-height: 100px;
+}
+#distances {
+  font-size: 12px;
+  line-height: 2.3;
+}
+#distances span {
+  white-space: nowrap;
+  padding: var(--space-2xs) var(--space-xs);
+  background: var(--color-paper-2);
+  margin-left: var(--space-2xs);
+  border-radius: 8px;
+}
+.break {
+  color: var(--color-rust);
+}
+.form {
+  color: var(--color-model);
+}
+#mech .foot input[type="checkbox"] {
+  min-width: 0;
+}
+@media (max-width: 899px) {
+  .ligand-pair {
+    height: 350px;
+  }
+  #transfer {
+    height: 510px;
+    flex: none;
+  }
+  #graph {
+    max-height: 510px;
+  }
+  #clues {
+    min-height: 0;
+  }
+}
+@media (max-width: 500px) {
+  #record .foot {
+    flex-wrap: wrap;
+  }
+  #record .viewTools {
+    line-height: 1.3;
+  }
+  #record .face {
+    font-size: 11px;
+  }
+  #clues > div {
+    padding: var(--space-xs);
+    width: 96%;
+    margin-left: 2% !important;
+  }
+  #mech #phases {
+    font-size: 11px;
+  }
+}
+
+#clues .mark:after {
+  clip-path: inset(0);
+}
+#playPath:disabled {
+  cursor: not-allowed;
+  color: var(--color-muted);
+  background: var(--color-paper-2);
+}
+@media (min-width: 1060px) {
+  :lang(zh)#phases { gap: var(--space-2xs); }
+  :lang(zh)#phases button { padding-inline: 0; }
+}
+#mech #phases button {
+  font-size: 12px;
+}
+#mech .foot {
+  padding-left: var(--space-2xs);
+}
+
+.spread.eq .foot {
+  padding-right: var(--space-2xs);
+}
+.ligand-pair .back code {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-height: 1.35em;
+}
+
+@media (scripting: enabled) {
+  #hero {
+    min-height: calc(250px + min(20.28vw, 215px));
+  }
+}
+#structured {
+  min-width: 17ch;
+}
+
+.local-preview .mark:after {
+  mask-image: none;
+  height: 2px;
+  bottom: -2px;
+}
