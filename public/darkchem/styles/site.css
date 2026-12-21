@@ -2760,3 +2760,9 @@ noscript img {
   height: 2px;
   bottom: -2px;
 }
+@media (min-width: 1600px) {
+  header .actions,
+  header figure {
+    margin-top: var(--space-xs);
+  }
+}
