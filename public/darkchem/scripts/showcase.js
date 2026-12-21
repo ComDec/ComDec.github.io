@@ -346,7 +346,7 @@
           V.siCaptionStruck,
         )
         .replace(
-          /-?\d+% (?:yield|产率|ee)|Ag-\([RS]\)-TRIP|4-Ad-2,6-iPr₂C₆H₂|[+-]?[0-9.]+ kcal\/mol|120 °C(?: · 16 h · Ar)?/g,
+          /-?\d+% (?:yield|产率|ee)|\(S\)-SEGPHOS|Ag-\([RS]\)-TRIP|4-Ad-2,6-iPr₂C₆H₂|[+-]?[0-9.]+ kcal\/mol|120 °C(?: · 16 h · Ar)?/g,
           (x) => (highlights.delete(x) ? `<span class="mark">${x}</span>` : x),
         );
     }

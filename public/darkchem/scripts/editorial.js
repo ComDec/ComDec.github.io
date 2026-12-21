@@ -261,9 +261,9 @@ $("#scaling").insertAdjacentHTML(
       );
     }) +
       txt(754, 25, "28,133", 20, "start", blue) +
-      txt(754, 45, netCopy.auditSplit1, 14, "start") +
+      txt(754, 45, netCopy.auditSplit1, 12.5, "start") +
       txt(754, 76, "9,098", 20, "start", blue) +
-      txt(754, 96, netCopy.auditSplit2, 14, "start"),
+      txt(754, 96, netCopy.auditSplit2, 12.5, "start"),
   )}<div class="audit-compact">
     ${map(auditSteps, ([n, a, b]) => `<div><b>${n}</b> ${a}, ${b}</div>`)}
     <div><b>28,133</b> ${netCopy.auditSplit1}</div>
@@ -320,12 +320,11 @@ function predictions(v) {
 }
 function errorBars(rows, measured) {
   const overview = measured == null;
-  const guide = overview ? ` <b>${drugCopy.guideOverview}</b>` : "";
 
   const pct = (v) => (100 * v) / 2.4 + "%";
   return `<div class="errorBars ${overview ? "overview" : ""}">
-<div class="guides">${fmt(drugCopy.guideText, { at50: overview ? drugCopy.at50 : "", guide })}</div>
-  <div class="barGrid"${overview ? ` style="--reference:${pct(0.21)}"` : ""}>
+<div class="guides">${fmt(drugCopy.guideText, { at50: overview ? drugCopy.at50 : "" })}</div>
+  <div class="barGrid">
   ${map(rows, ([name, value], i) => {
     const error = overview
       ? value

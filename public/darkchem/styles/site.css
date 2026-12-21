@@ -1487,16 +1487,11 @@ summary {
     transparent 26.6667%
   );
 }
-.track:before,
-.overview .track:after {
+.track:before {
   content: "";
   position: absolute;
   inset: 0 auto 0 41.6667%;
   border-left: 1px dashed var(--color-ink-2);
-}
-.overview .track:after {
-  left: var(--reference);
-  border-color: var(--color-dark-text);
 }
 .bar {
   height: 7px;
@@ -2750,4 +2745,11 @@ noscript img {
   header figure {
     margin-top: var(--space-xs);
   }
+}
+
+@media (min-width: 1280px) {
+  #hero svg { max-height: 188px; }
+}
+@media (min-width: 1600px) and (scripting: enabled) {
+  #hero { min-height: 425px; }
 }
