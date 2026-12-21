@@ -312,6 +312,7 @@ const names = [
   "Thiostrepton",
 ];
 
+const x0 = 420, barScale = 4.4, scoreX = 1052;
 const chart = svg(
   verifyCopy.ocsrSvgAria,
   1060,
@@ -319,8 +320,8 @@ const chart = svg(
   map(
     [0, 25, 50, 75, 100],
     (v) =>
-      line(335 + 5.4 * v, 23, 335 + 5.4 * v, 323, v === 100 ? ink : rule) +
-      txt(335 + 5.4 * v, 15, v + "%"),
+      line(x0 + barScale * v, 23, x0 + barScale * v, 323, v === 100 ? ink : rule) +
+      txt(x0 + barScale * v, 15, v + "%"),
   ) +
     map(D.ocsrBenchmarks, ([label, n, score, prior, model, count], i) => {
       const y = 34 + i * 60,
@@ -346,18 +347,18 @@ const chart = svg(
         txt(
           0,
           y + 33,
-          sample +
+          sample + (i === 3 ? " · F1" : "") +
             (i < 2 ? verifyCopy.ocsrAdjudicated : "") +
             (model ? verifyCopy.ocsrVs + model : ""),
           13,
           "start",
         ) +
-        rect(335, y, score * 5.4, 15, dark) +
-        txt(1055, y + 13, pct(score) + gain, 15, "end", accent) +
+        rect(x0, y, score * barScale, 15, dark) +
+        txt(scoreX, y + 13, pct(score) + gain, 15, "end", accent) +
         (prior != null
-          ? rect(335, y + 21, prior * 5.4, 10, "var(--color-ink-2)") +
-            txt(1055, y + 32, pct(prior), 14, "end")
-          : txt(335, y + 34, verifyCopy.ocsrNoBaseline, 13, "start"))
+          ? rect(x0, y + 21, prior * barScale, 10, "var(--color-ink-2)") +
+            txt(scoreX, y + 32, pct(prior), 14, "end")
+          : txt(x0, y + 34, verifyCopy.ocsrNoBaseline, 13, "start"))
       );
     }),
 );
