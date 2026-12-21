@@ -298,7 +298,7 @@ function triage(k, index) {
   const { calls, y, system } = D.wells[k],
     active = y > 0;
   return `<tr style="--index:${index}"><th scope="row"><div class="catalyst">${structure(k)}<span>${k} · ${system}<br><b>${namesById[k]}</b></span></div></th>
- <td><button class="unseal mini-unseal" aria-controls="trial-${k}" aria-label="${fmt(drugCopy.revealAria, { name: namesById[k] })}">${drugCopy.revealBtn}</button>
+ <td><span class="blind pending" aria-hidden="true">···</span>
  <b class="result truth ${active ? "blue" : "dark"}" id="trial-${k}" tabindex="-1">${active ? drugCopy.active : drugCopy.dead} · ${y}%</b></td>
  ${map(notebookModels, ([name, key], i) => {
    const p = calls[key].match(/P=([0-9.]+)/)[1],
@@ -363,7 +363,6 @@ function record(k, i) {
       <div class="measurement">${drugCopy.wetLabel} <b class="mark">${m.toFixed(2)} kcal/mol</b> (${ee > 0 ? "+" : ""}${ee}% ee · ${y}% ${drugCopy.conv})</div>
     </div>
     <div class="chart-space">
-      <button class="unseal" aria-controls="energy-${k}">${drugCopy.revealDdg}</button>
       <div id="energy-${k}" class="result" tabindex="-1">${predictionChart(v)}
 ${k === "IRL-20" ? `<div class="note">${drugCopy.irl20Note}</div>` : ""}
       </div>
@@ -391,7 +390,7 @@ put(
   `<div class="meta"><span>${drugCopy.meta1}</span><span>${drugCopy.meta2}</span><span>${drugCopy.meta3}</span></div>
 <div class="scheme"><div>${drugCopy.substrate}${D.svg.Substrate}</div><div>${drugCopy.reactionLabel}${svg(drugCopy.reactionLabel, 180, 30, path("M5 15H175L164 9M175 15L164 21", black, 1.6))}</div><div>${drugCopy.product}${D.svg.Product}</div></div>
 <div class="outcomes">${rectBar()}</div>
-<div class="row"><button id="all">${drugCopy.revealAll}</button><button id="reset">${drugCopy.resetAll}</button><output id="counter" aria-live="polite"></output></div>
+<div class="row bench-tools"><button id="replay">${drugCopy.revealAll}</button><button id="toggleBlind" aria-pressed="false">${drugCopy.resetAll}</button><output id="counter" aria-live="polite"></output></div>
 ${notebook}
 <details id="ledger"><summary>${drugCopy.ledgerSummary}</summary>
 <h3>${drugCopy.ledgerH3}</h3>
@@ -422,34 +421,70 @@ function rectBar() {
     ) + drugCopy.outcomes
   );
 }
-const seals = [...document.querySelectorAll(".unseal")];
-function reveal(button, state) {
-  button.closest("tr,article").classList.toggle("scored", state);
-}
-function countReveals() {
-  $("#counter").textContent = fmt(drugCopy.revealedCount, {
-    n: seals.filter((b) => b.closest("tr,article").classList.contains("scored"))
-      .length,
-    total: seals.length,
-  });
-}
-seals.forEach((button) => {
-  button.onclick = () => {
-    reveal(button, true);
-    countReveals();
-    button.nextElementSibling.focus({ preventScroll: true });
-  };
-});
-$("#all").onclick = () => {
-  seals.forEach((button) => reveal(button, true));
-  countReveals();
-};
-$("#reset").onclick = () => {
-  seals.forEach((button) => reveal(button, false));
+(() => {
+  const matrix = $(".triage-matrix");
+  const rows = [...matrix.tBodies[0].rows];
+  const charts = [...document.querySelectorAll("#calibration-overview, .energy-entry")];
+  const entries = [...rows, ...charts.slice(1)];
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const toggle = $("#toggleBlind");
+  let locked = false;
+  let timer;
 
-  countReveals();
-};
-countReveals();
+  function count() {
+    $("#counter").textContent = fmt(drugCopy.revealedCount, {
+      n: entries.filter(el => el.classList.contains("scored")).length,
+      total: entries.length,
+    });
+  }
+  function score(el) {
+    el.classList.add("scored");
+    el.querySelectorAll(".mark").forEach(mark => mark.classList.add("drawn"));
+    count();
+  }
+  function cascade(i = 0) {
+    score(rows[i]);
+    if (i + 1 < rows.length) timer = setTimeout(() => cascade(i + 1), 110);
+    else $(".scorecard").classList.add("ready");
+  }
+  const observer = new IntersectionObserver(events => {
+    if (locked) return;
+    for (const event of events) {
+      if (event.intersectionRatio < 0.28) continue;
+      observer.unobserve(event.target);
+      if (event.target === matrix) cascade();
+      else score(event.target);
+    }
+  }, { threshold: 0.28, rootMargin: "0px 0px -8% 0px" });
+
+  function setMode(blind, replay = false) {
+    clearTimeout(timer);
+    observer.disconnect();
+    locked = blind;
+    toggle.textContent = blind ? drugCopy.showAll : drugCopy.resetAll;
+    toggle.setAttribute("aria-pressed", String(blind));
+    if (blind || (replay && !motion.matches)) {
+      $("#drug").querySelectorAll(".scored, .ready, .drawn").forEach(el =>
+        el.classList.remove("scored", "ready", "drawn"));
+      count();
+      if (!blind) timer = setTimeout(() => {
+        cascade();
+        charts.forEach(score);
+      }, 120);
+    } else {
+      [...rows, ...charts].forEach(score);
+      $(".scorecard").classList.add("ready");
+    }
+  }
+  toggle.onclick = () => setMode(!locked);
+  $("#replay").onclick = () => setMode(false, true);
+  motion.onchange = () => {
+    if (motion.matches && !locked) setMode(false);
+  };
+  count();
+  if (motion.matches) setMode(false);
+  else [matrix, ...charts].forEach(el => observer.observe(el));
+})();
 
 (() => {
   const strokes = new IntersectionObserver((entries) =>
@@ -461,7 +496,7 @@ countReveals();
     document.querySelectorAll(".mark").forEach((m, i) => {
       m.classList.remove("mark--1", "mark--2", "mark--3");
       m.classList.add("mark--" + ((i % 3) + 1));
-      strokes.observe(m);
+      if (!m.closest(".energy-entry")) strokes.observe(m);
     });
   }
   watch();

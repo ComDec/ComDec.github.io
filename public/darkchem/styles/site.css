@@ -747,11 +747,7 @@ summary {
   width: 23px;
   margin: auto;
 }
-.model-label,
-.scored .blind,
-tr:not(.scored) .verdict {
-  display: none;
-}
+.model-label { display: none; }
 .truth {
   display: inline-block;
   padding: var(--space-2xs) var(--space-xs);
@@ -789,21 +785,6 @@ tr:not(.scored) .verdict {
   align-items: center;
   grid-template-columns: minmax(0, 1fr);
   min-height: 180px;
-}
-.unseal {
-  display: block;
-  margin: auto;
-  padding: var(--space-sm) var(--space-lg);
-  border: 1px solid var(--color-rule-strong);
-  border-bottom: 3px solid var(--color-dark);
-  background: var(--color-paper);
-}
-.mini-unseal {
-  padding: var(--space-2xs) var(--space-sm);
-  border-bottom-width: 2px;
-}
-.unseal:hover {
-  border-color: currentColor;
 }
 #ledger {
   border-top: 1px solid var(--color-rule-strong);
@@ -2226,48 +2207,74 @@ tr:not(.scored) .verdict {
 .chart-space {
   position: relative;
 }
-#drug .model-call .blind,
-#drug .mini-unseal {
-  display: block;
+#drug {
+  --unfold: cubic-bezier(.22, 1, .36, 1);
+}
+.bench-tools button {
+  font-size: 13px;
+  padding: var(--space-xs);
+}
+#toggleBlind {
+  width: 172px;
+}
+#drug .pending {
+  color: var(--color-muted);
+}
+#drug .blind {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 100%;
 }
 #drug .model-call .verdict {
   display: inline-block;
 }
-#drug .chart-space > * {
-  grid-area: 1/1;
-}
 #drug :is(tr, article):not(.scored) :is(.result, .measurement, .verdict),
-#drug .scored :is(.unseal, .blind) {
+#drug .scored .blind,
+#calibration-overview:not(.scored),
+.scorecard:not(.ready) {
   visibility: hidden;
   opacity: 0;
 }
-#drug .verdict,
-#drug .truth {
-  transition:
-    opacity 220ms,
-    transform 220ms;
-  transition-delay: calc(var(--index) * 40ms);
+#drug tr :is(.verdict, .truth, .blind) {
+  transition: opacity 420ms var(--unfold), scale 420ms var(--unfold), visibility 420ms;
 }
-#drug tr:not(.scored) :is(.truth, .verdict) {
-  transform: scale(0.92);
+#drug tr:not(.scored) :is(.truth, .verdict),
+#drug tr.scored .blind {
+  scale: .92;
 }
-.energy-entry:not(.scored) .mark:after {
-  clip-path: inset(0 100% 0 0);
+.scorecard.ready {
+  transition: opacity 420ms var(--unfold) 180ms;
 }
-.energy-entry .bar {
+#drug .scored .measurement, #calibration-overview.scored, .scored .chart-space .result {
+  transition: opacity 380ms var(--unfold), transform 380ms var(--unfold);
+}
+.energy-entry:not(.scored) .measurement {
+  transform: translateY(6px);
+}
+.energy-entry .mark:not(.drawn):after {
+  transition: none;
+}
+#drug .bar {
   transform-origin: left;
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1)
-    calc(var(--index) * 60ms);
 }
-.energy-entry:not(.scored) .bar {
+#drug :is(.energy-entry, #calibration-overview):not(.scored) .bar {
   transform: scaleX(0);
 }
+#drug :is(.energy-entry, #calibration-overview):not(.scored) .barRow > span:last-child {
+  opacity: 0;
+}
+#drug .scored .bar {
+  transition: transform 580ms var(--unfold) calc(var(--index) * 75ms);
+}
+#drug .scored .barRow > span:last-child {
+  transition: opacity 260ms var(--unfold) calc(320ms + var(--index) * 75ms);
+}
 .scored .barTip {
-  animation: pop 240ms ease-out calc(300ms + var(--index) * 60ms) both;
+  animation: pop 240ms ease-out calc(440ms + var(--index) * 75ms) both;
+}
+@media (max-width: 899px) {
+  #drug .model-call .blind { top: calc(50% + 10px); }
 }
 @keyframes pop {
   0% {
@@ -2300,8 +2307,9 @@ tr:not(.scored) .verdict {
   #drug .truth {
     transition: none;
   }
-  .scored .barTip {
-    animation: none;
+  #drug *, #drug *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }
 #closeMol {
