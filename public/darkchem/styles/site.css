@@ -377,7 +377,8 @@ header {
   padding-top: var(--space-md);
 }
 header p {
-  font-size: clamp(19px, 1.72vw, 22px);
+  max-width: min(960px, 39em);
+  font-size: clamp(19px, 1.72vw, 21px);
   margin: var(--space-sm) 0;
 }
 .actions,
@@ -2761,6 +2762,12 @@ noscript img {
   bottom: -2px;
 }
 @media (min-width: 1600px) {
+  header {
+    padding-top: var(--space-xs);
+  }
+  header h1 {
+    font-size: 57px;
+  }
   header .actions,
   header figure {
     margin-top: var(--space-xs);
