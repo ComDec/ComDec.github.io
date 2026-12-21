@@ -319,16 +319,13 @@ function predictions(v) {
   ]);
 }
 function errorBars(rows, measured) {
-  const overview = measured == null,
-    reference = overview ? 0.21 : measured;
-  const guide = overview
-    ? drugCopy.guideOverview
-    : fmt(drugCopy.guideCase, { ref: reference.toFixed(2) });
+  const overview = measured == null;
+  const guide = overview ? ` <b>${drugCopy.guideOverview}</b>` : "";
 
   const pct = (v) => (100 * v) / 2.4 + "%";
   return `<div class="errorBars ${overview ? "overview" : ""}">
 <div class="guides">${fmt(drugCopy.guideText, { at50: overview ? drugCopy.at50 : "", guide })}</div>
-  <div class="barGrid" style="--reference:${pct(reference)}">
+  <div class="barGrid"${overview ? ` style="--reference:${pct(0.21)}"` : ""}>
   ${map(rows, ([name, value], i) => {
     const error = overview
       ? value

@@ -1509,13 +1509,13 @@ summary {
   );
 }
 .track:before,
-.track:after {
+.overview .track:after {
   content: "";
   position: absolute;
   inset: 0 auto 0 41.6667%;
   border-left: 1px dashed var(--color-ink-2);
 }
-.track:after {
+.overview .track:after {
   left: var(--reference);
   border-color: var(--color-dark-text);
 }
