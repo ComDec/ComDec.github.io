@@ -279,7 +279,7 @@ put(
 );
 put(
   "atlas",
-  `<h3>${atlasCopy.h3Roles}</h3><div class="thirds">` +
+  `<h3>${atlasCopy.h3Roles}</h3><div class="roles thirds">` +
     map(
       atlasCopy.roleTitles,
 
@@ -294,13 +294,6 @@ put(
           i === 2 ? "" : "%",
         ) +
         "</div>",
-    ) +
-    `</div><h3>${atlasCopy.h3Domains}</h3><div class='domains'>` +
-    map(
-      atlasCopy.domains,
-
-      (label, i) =>
-        `<div>${label}<b>${D.atlas[i + 1].toLocaleString("en-US")}</b><div><i style="width:${(100 * D.atlas[i + 1]) / D.atlas[1]}%"></i></div></div>`,
     ) +
     `</div><footer>${atlasCopy.footer}</footer>`,
 );

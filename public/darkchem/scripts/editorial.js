@@ -505,7 +505,7 @@ function rectBar() {
   tip.role = "tooltip";
   document.body.append(tip);
   for (let el of document.querySelectorAll(
-    "#scale rect,#atlas rect,.domains>div,#hero path,#ocsr-bars rect,#scalePlot,#slivers>div,#hand button,#fields .field",
+    "#scale rect,#atlas rect,#hero path,#ocsr-bars rect,#scalePlot,#slivers>div,#hand button,#fields .field",
   )) {
     el.dataset.point = el.dataset.link || "value";
     const title = el.querySelector("title");
@@ -535,7 +535,7 @@ function rectBar() {
       active = el;
       group =
         el.closest("#llms,#mech,#si,#lab") ||
-        el.closest(".barGrid,svg,tbody,#mosaic,.domains,.assembly") ||
+        el.closest(".barGrid,svg,tbody,#mosaic,.assembly") ||
         el.parentNode;
       for (let n of group.querySelectorAll("[data-point]")) {
         let same =

@@ -389,25 +389,6 @@ header figure {
   width: 100%;
   height: auto;
 }
-.domains {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-md) 32px;
-  font-size: 13px;
-}
-.domains b {
-  float: right;
-  font-weight: 500;
-}
-.domains div div {
-  margin-top: var(--space-xs);
-  background: var(--color-rule);
-}
-.domains i {
-  display: block;
-  height: 3px;
-  background: var(--color-dark);
-}
 .source {
   display: block;
   width: 100%;
@@ -532,9 +513,6 @@ header figure {
   width: 100%;
 }
 @media (max-width: 899px) {
-  .domains {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .stages {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
