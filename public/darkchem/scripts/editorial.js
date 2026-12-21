@@ -280,7 +280,6 @@ const namesById = {
   "NI-07": "DIOP",
   "ION-07": "SEGPHOS (DCM)",
   "IRL-20": "TunePhos (DTBM)",
-  "AI-16": localizedModel("Biphenyl P,N Ph₂ (L16, top hit)"),
 };
 const structure = (k) => D.svg[k];
 // The report supplies uncalibrated scores. Keep the six example decisions
@@ -380,11 +379,10 @@ const benchmark = map(D.b62_auroc, ({ label, auroc, is_dc, display }) => {
   return `<tr${is_dc ? ' class="best"' : ""}><th scope="row">${localizedModel(display) || modelName({ label, is_dc })}</th>
     <td>${auroc.toFixed(2)}</td><td>${mae.toFixed(2)}</td><td>${ee_mae.toFixed(1)}%</td></tr>`;
 });
-const hits = Object.entries(D.wells).filter(([, v]) => v.ee != null);
 put(
   "drug",
   `<div class="meta"><span>${drugCopy.meta1}</span><span>${drugCopy.meta2}</span><span>${drugCopy.meta3}</span></div>
-<div class="scheme"><div>${drugCopy.substrate}${D.svg.Substrate}</div><div>${drugCopy.reactionLabel}${svg(drugCopy.reactionLabel, 180, 30, path("M5 15H175L164 9M175 15L164 21", black, 1.6))}</div><div>${drugCopy.product}${D.svg.Product}</div></div>
+<div class="scheme"><div>${drugCopy.substrate}${D.svg.Substrate}</div><div>${drugCopy.reactionLabel}${svg(drugCopy.reactionLabel, 180, 30, path("M5 15H175L 164 9M175 15L 164 21", black, 1.6))}</div><div>${drugCopy.product}${D.svg.Product}</div></div>
 <div class="outcomes">${rectBar()}</div>
 <div class="row bench-tools"><button id="replay">${drugCopy.revealAll}</button><button id="toggleBlind" aria-pressed="false">${drugCopy.resetAll}</button><output id="counter" aria-live="polite"></output></div>
 ${notebook}
@@ -393,17 +391,7 @@ ${notebook}
 <p>${drugCopy.ledgerP1}</p>
 <p>${drugCopy.ledgerP2}</p>
 <div class="scroll"><table class="benchmark"><thead><tr>${map(drugCopy.ledgerBenchHeaders, (x) => `<th>${x}</th>`)}</tr></thead><tbody>${benchmark}</tbody></table></div>
-<details><summary>${drugCopy.all50Summary}</summary><div class="scroll"><table id="wells"><thead><tr>${map(drugCopy.all50Headers, (x) => `<th>${x}</th>`)}</tr></thead><tbody>${map(Object.entries(D.wells), ([id, v]) => `<tr><td>${id}</td><td>${v.system}</td><td>${v.calls.DarkChem.split(" ")[0]}</td><td>${v.ee != null ? drugCopy.obsActive : drugCopy.obsInactive}</td></tr>`)}</tbody></table></div></details>
-<h3>${drugCopy.all11H3}</h3>
-<div class="scroll"><table class="hits"><thead><tr>${map(drugCopy.all11Headers, (x) => `<th>${x}</th>`)}</tr></thead><tbody>
-${map(hits, ([k, v]) => {
-  const label =
-    namesById[k] ||
-    v.label
-      .slice(v.label.indexOf("(") + 1, -1)
-      .replace("MeO-BIPHEP DTBM", "MeO-BIPHEP (DTBM)");
-  return `<tr><td><details><summary>${k} · ${localizedModel(label)}</summary>${structure(k)}</details></td><td>${v.system}</td><td>${v.pred_ee.toFixed(1)}%</td><td>${v.pred_ddg.toFixed(2)}</td><td>${v.y}%</td><td>${v.ee}%</td><td>${v.true_ddg.toFixed(2)}</td></tr>`;
-})}</tbody></table></div></details>`,
+</details>`,
 );
 function rectBar() {
   return (

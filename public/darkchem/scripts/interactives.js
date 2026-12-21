@@ -721,7 +721,7 @@ put(
         `<button><span>${i + 1}. ${title}</span><div class="diagram">${
           [
             '<div class="cat">' + D.svg.CBS + "</div>" + D.svg.Acetophenone,
-            '<div id="wells"></div>',
+            '<div id="energyWells"></div>',
             '<div class="cat">' +
               complexDrawing() +
               '</div><div id="paths"></div>',
@@ -734,7 +734,7 @@ put(
 );
 bind("mirror", (i) => {
   $("#chain").classList.toggle("mirror", !!i);
-  put("wells", wells(i));
+  put("energyWells", wells(i));
   put("paths", i ? "pro-S / pro-R" : "pro-R / pro-S");
   put("signed", energyAxis(i));
 });

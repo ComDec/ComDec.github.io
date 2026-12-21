@@ -881,26 +881,6 @@ summary {
   #ledger .benchmark th:first-child {
     width: 32%;
   }
-  #ledger .hits {
-    min-width: 0;
-  }
-  #ledger :is(.hits, .hits thead, .hits tbody) {
-    display: block;
-  }
-  #ledger .hits tr {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    border-bottom: 1px solid var(--color-rule);
-  }
-  #ledger .hits :is(th, td) {
-    grid-column: span 2;
-    border: none;
-    text-align: left;
-    overflow-wrap: anywhere;
-  }
-  #ledger .hits :is(th, td):nth-child(-n + 2) {
-    grid-column: span 3;
-  }
   #ledger svg {
     max-width: 100%;
   }
