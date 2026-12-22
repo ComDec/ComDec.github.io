@@ -1269,7 +1269,7 @@ const Viewers = (() => {
       const bob = 0.22 * Math.sin(2 * Math.PI * clock / 3.6);
       const anchors = data.anchors.map(project),
         ghost = data.atp.nodes.map(([x, y, z]) =>
-          project([x + 0.28 + bob, y * 0.74, z + y * 0.67]),
+          project([x + 0.28 - 0.55 * morph + bob, y * 0.74, z + y * 0.67]),
         );
       const wash = c.createRadialGradient(w / 2, cy, 0, w / 2, cy, w * 0.55);
       wash.addColorStop(0, "#ECE4D3");
@@ -1612,7 +1612,7 @@ const Viewers = (() => {
       c.setLineDash([]);
       const atp = ghost[10];
       const showATP = target !== 0 && target !== 1;
-      c.globalAlpha = 1;
+      c.globalAlpha = 1 - morph;
       if (showATP) line(
         { x: atp.x - 2 * scale, y: atp.y + 1.48 * scale },
         { x: atp.x + 2.35 * scale, y: atp.y - 1.48 * scale },
@@ -1660,15 +1660,15 @@ const Viewers = (() => {
       function place(key, p, width, height, dx, dy, other = null) {
         const prior = placements.get(key);
         if (prior?.layout === layout && Math.hypot(prior.p.x - p.x, prior.p.y - p.y) < 10) {
-          const tx = typeof key === "string" ? p.x - prior.p.x : 0;
-          const ty = typeof key === "string" ? p.y - prior.p.y : 0;
+          const tx = typeof key === "string" ? clamp(p.x - prior.p.x, 10 - prior.box[0], w - 10 - prior.box[2]) : 0;
+          const ty = typeof key === "string" ? clamp(p.y - prior.p.y, 10 - prior.box[1], h - 10 - prior.box[3]) : 0;
           boxes.push(prior.box.map((v, i) => v + (i % 2 ? ty : tx)));
           return { x: prior.x + tx, y: prior.y + ty };
         }
         let best = Infinity,
           winner;
         const ox = clamp(p.x + dx, width / 2 + 10, w - width / 2 - 10),
-          oy = clamp(p.y + dy, height / 2 + 4, h - height / 2 - 4);
+          oy = clamp(p.y + dy, height / 2 + 10, h - height / 2 - 10);
         for (let r = 0; r < Math.max(w, h); r += 5) {
           for (let i = 0; i < (r ? 24 : 1); i++) {
             const x = ox + r * Math.cos((i * Math.PI) / 12),
@@ -1677,7 +1677,7 @@ const Viewers = (() => {
               t = y - height / 2,
               right = l + width,
               bottom = t + height;
-            if (l < 10 || right > w - 10 || t < 2 || bottom > h - 2) continue;
+            if (l < 10 || right > w - 10 || t < 10 || bottom > h - 10) continue;
             // Keep each numbered CIP label on its own side of the projected C3–C4 bisector.
             const misplaced = other &&
               Math.hypot(x - p.x, y - p.y) > Math.hypot(x - other.x, y - other.y);
@@ -1758,7 +1758,12 @@ const Viewers = (() => {
           "translate(" + q.x + "px," + q.y + "px) translate(-50%,-50%)";
       });
       if (morph > 0.45) label(labels.clash, hit, 60, -54, red, false, true);
-      if (showATP) label(labels.atpBlocked, atp, 4, small ? 40 : 48, red);
+      if (showATP) {
+        c.globalAlpha = clamp(Math.abs(morph - 0.5) / 0.12);
+        const text = mirror ? labels.atpUnblocked || labels.atpBlocked : labels.atpBlocked;
+        label(text, atp, 4, small ? 40 : 48, mirror ? "#4B4239" : red);
+        c.globalAlpha = 1;
+      }
       label("Glu957", anchors[1], -42, 17);
       label("Leu959", anchors[3], -40, -14);
       label(labels.ploop, loop[data.apex[0]], -12, small ? -36 : -53);

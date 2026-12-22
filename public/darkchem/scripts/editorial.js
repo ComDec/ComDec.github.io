@@ -627,7 +627,8 @@ function rectBar() {
 
 (() => {
   const c = drugCopy, labels = c.jakSvg, sites = c.jakHotspots;
-  const details = [...sites,{title:sites[1].mirrorTitle,body:sites[1].mirrorBody}];
+  const mirrorPanel = s => ({ title: s.mirrorTitle, body: s.mirrorBody });
+  const details = [...sites, ...sites.filter(s => s.mirrorTitle).map(mirrorPanel)];
   put("jak",`<div class="jak-head"><small>${c.jakEyebrow}</small><h3>${c.jakTitle}</h3><p>${c.jakIntro}</p></div>
     <div class="jak-stage"><canvas tabindex="0" role="img" aria-label="${labels.aria}"></canvas>
       <span class="jak-pdb">${labels.pdbTag}</span>
@@ -648,15 +649,19 @@ function rectBar() {
   const radios = [...root.querySelectorAll('[role="radio"]')];
   const buttons = [...root.querySelectorAll(".hotspot,.jak-sites button")];
   let mirror = false, chosen = 1;
+  function pick(idx) {
+    const s = sites[idx];
+    return mirror && s.mirrorTitle ? mirrorPanel(s) : s;
+  }
   function select(i, move=true) {
     chosen = i;
     if (move) viewer.focus(i);
     buttons.forEach((b,j)=>{
       b.setAttribute("aria-controls","jak-detail");
-      b.setAttribute("aria-expanded",i===j%3);
-      b.setAttribute("aria-label",details[mirror && j%3===1?3:j%3].title);
+      b.setAttribute("aria-expanded",i===j % sites.length);
+      b.setAttribute("aria-label",pick(j % sites.length).title);
     });
-    const d = details[i===1 && mirror?3:Math.max(0,i)];
+    const d = pick(Math.max(0,i));
     $(".jak-detail").innerHTML = i<0?c.jakHotspotHint:`<b>${d.title}</b><br>${d.body}`;
   }
   function change(i) {
@@ -669,12 +674,13 @@ function rectBar() {
     root.classList.toggle("mirror-state",mirror);
     $(".jak-badge").setAttribute("aria-hidden",!mirror);
     viewer.mirror(mirror);
-    if (changed && chosen!==1) viewer.focus(-1);
-    select(changed?1:chosen,false);
+    const reset = changed && chosen === 0;
+    if (reset) viewer.focus(-1);
+    select(reset ? 1 : chosen, false);
   }
   buttons.forEach((b,i)=>{
-    b.onfocus = b.onclick = () => select(i%3);
-    if (!b.matches(".hotspot")) b.onpointerenter = e => { if(e.pointerType==="mouse") select(i%3); };
+    b.onfocus = b.onclick = () => select(i % sites.length);
+    if (!b.matches(".hotspot")) b.onpointerenter = e => { if(e.pointerType==="mouse") select(i % sites.length); };
   });
   radios.forEach((b,i)=>{
     b.onclick = () => change(i);
