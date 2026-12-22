@@ -342,6 +342,7 @@
 
     for (let field of document.querySelectorAll("#fields .field")) {
       field.innerHTML = field.innerHTML
+        .replace(/(original caption prints |原图注误印为 )iPr₃/, "$1<del>iPr₃</del>")
         .replace(
           /The caption says iPr₃\.|原图注误写为 iPr₃。/,
           V.siCaptionStruck,

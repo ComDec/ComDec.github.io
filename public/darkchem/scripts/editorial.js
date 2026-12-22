@@ -60,7 +60,7 @@ const sheets =
   ) +
   sheet(
     166,
-    103,
+    115,
     -5,
     scaleCopy.sheet3,
     map(seq(9), (i) => line(8, 28 + i * 15, 152, 28 + i * 15)) +
