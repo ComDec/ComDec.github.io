@@ -219,7 +219,7 @@ th:first-child {
 }
 #explain {
   max-width: var(--measure);
-  margin: var(--space-lg) auto;
+  margin: var(--space-lg) 0;
   font: 18px/1.5 var(--font-body);
 }
 #bench {
@@ -752,7 +752,17 @@ summary {
 .energy-entry small {
   color: var(--color-ink-2);
 }
-.energy-entry > div:first-child svg {
+.energy-entry { align-items: center; }
+.ligand-frame svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+.ligand-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 112px;
   margin-block: var(--space-xs);
 }
@@ -1572,14 +1582,11 @@ summary {
 }
 #slivers > div {
   font-size: 13px;
-  margin: 0 var(--space-2xs) var(--space-sm);
+  margin: 0;
   padding: var(--space-2xs) var(--space-sm) var(--space-xs);
   background: var(--color-paper-2);
   border-top: 1px solid var(--color-rule);
-  transform: rotate(-1.4deg);
-}
-#slivers > div:nth-child(even) {
-  transform: rotate(1.2deg);
+
 }
 #slivers b {
   font: 400 24px var(--font-display);
@@ -1791,8 +1798,8 @@ summary {
 #library {
   max-width: 100%;
 }
-#slivers > div {
-  transform-origin: center;
+#slivers {
+  gap: var(--space-sm);
 }
 #ocsr-scan .wall {
   margin-bottom: var(--space-xs);
@@ -2544,21 +2551,12 @@ noscript img {
   min-height: 830px;
 }
 #clues > div {
-  width: 91%;
   padding: var(--space-md);
-  margin-bottom: var(--space-md);
+  margin: 0;
 }
-#clues > div:nth-child(2) {
-  margin-left: 8%;
-  transform: rotate(0.8deg);
-}
+#clues { gap: var(--space-md); }
 #clues > div:nth-child(3) {
-  margin-left: 2%;
-  transform: rotate(-1deg);
   font: 16px/1.5 var(--font-body);
-}
-#clues > div:last-child {
-  margin: 0 0 0 7%;
 }
 #clues > div > img {
   width: 100%;
@@ -2661,8 +2659,7 @@ noscript img {
   }
   #clues > div {
     padding: var(--space-xs);
-    width: 96%;
-    margin-left: 2% !important;
+
   }
   #mech #phases {
     font-size: 11px;
@@ -2732,4 +2729,87 @@ noscript img {
 }
 @media (min-width: 1600px) and (scripting: enabled) {
   #hero { min-height: 425px; }
+}
+
+:root { --figure-spacing: 10px; }
+/* Put dividers in the gutter so matching SVG viewBoxes scale equally. */
+#histograms .legend {
+  justify-content: flex-start;
+  margin-bottom: var(--figure-spacing);
+}
+@media (min-width: 801px) {
+  :is(#histograms .grid, #atlas .roles, #balance .grid) > div + div {
+    position: relative;
+    border: 0;
+    padding-left: 0;
+  }
+  :is(#histograms .grid, #atlas .roles, #balance .grid) > div + div::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(var(--space-lg) / -2);
+    border-left: 1px solid var(--color-rule);
+  }
+  #atlas .roles > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  #distill .strip, #scale .strip, #balance .strip {
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-lg);
+  }
+  #distill .strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    padding-inline-end: 0;
+  }
+  #balance .strip { gap: var(--figure-spacing); }
+  #balance .strip b { font-size: 18px; }
+}
+.compare-grid > div, #balance .grid > div {
+  display: flex;
+  flex-direction: column;
+}
+.compare-grid > div > :last-child {
+  margin-bottom: 0;
+  margin-top: auto;
+  padding-top: var(--space-sm);
+  line-height: 1.5;
+  font-size: 14px;
+}
+#balance .grid > div, #lab > div + div {
+  justify-content: space-between;
+}
+#preset {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-bottom: 0;
+}
+#preset button { text-align: center; }
+#ocsr-scan .row, #scaling .scale-controls { align-items: center; }
+#bench th { vertical-align: bottom; }
+#bench th:last-child { text-align: left; }
+#record .foot { margin-top: var(--figure-spacing); }
+@media (min-width: 900px) {
+  #si { gap: calc(14% - var(--space-lg)); }
+  #si > div + div { padding-left: 28px; }
+  #mech {
+    grid-template-columns: minmax(0, 36fr) minmax(0, 54fr);
+    gap: 10%;
+  }
+}
+@media (min-width: 680px) {
+  #mech #phases {
+    flex-wrap: nowrap;
+    gap: var(--figure-spacing);
+    padding-inline: var(--space-xs);
+    container-type: inline-size;
+  }
+  #mech #phases button {
+    padding-inline: 0;
+    font-size: min(12.5px, 2.28cqi);
+  }
 }

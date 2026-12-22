@@ -127,8 +127,8 @@ ${table([scaleCopy.comp1Headers, ...["1a (Ph)", "1b (4-MeO)", "1c (4-Cl)", "1d (
     "compare-grid",
   ),
   grid(
-    `<h3>${scaleCopy.comp2LeftTitle}</h3><img class="compare-photo" src="${BASE}assets/p001.png" alt="${scaleCopy.comp2LeftAlt}">${scaleCopy.comp2LeftSub}`,
-    `<h3>${scaleCopy.comp2RightTitle}</h3>${scaleCopy.comp2RightSub}${table(scaleCopy.comp2Rows.map((row) => row.map((cell) => (cell === "SMILES_PLACEHOLDER" ? D.ocsrMeta[names[0]].value : cell))))}${scaleCopy.comp2RightFoot}`,
+    `<h3>${scaleCopy.comp2LeftTitle}</h3><img class="compare-photo" src="${BASE}assets/p001.png" alt="${scaleCopy.comp2LeftAlt}"><div>${scaleCopy.comp2LeftSub}</div>`,
+    `<h3>${scaleCopy.comp2RightTitle}</h3>${scaleCopy.comp2RightSub}${table(scaleCopy.comp2Rows.map((row) => row.map((cell) => (cell === "SMILES_PLACEHOLDER" ? D.ocsrMeta[names[0]].value : cell))))}<div>${scaleCopy.comp2RightFoot}</div>`,
 
     "compare-grid",
   ),
@@ -353,7 +353,7 @@ function record(k, i) {
 
   return `<article class="energy-entry">
     <div><h4>0${i + 1}. ${namesById[k]}</h4>
-      <small>${k} · ${system}</small>${structure(k)}
+      <small>${k} · ${system}</small><div class="ligand-frame">${structure(k)}</div>
       <div>${drugCopy.blindLabel} <b class="blue mark">${p.toFixed(2)} kcal/mol</b> (${Math.round(v.pred_ee)}% |ee|)</div>
       <div class="measurement">${drugCopy.wetLabel} <b class="mark">${m.toFixed(2)} kcal/mol</b> (${ee > 0 ? "+" : ""}${ee}% ee · ${y}% ${drugCopy.conv})</div>
     </div>
