@@ -3056,12 +3056,13 @@ main figure > figcaption {
   .scheme.drawn > div:nth-child(2) path { stroke-dasharray:210; animation:shaft 450ms 240ms ease backwards; }
   .drawn .catalysis { animation:catalyze 550ms 240ms both; }
   .scheme.drawn > div:first-child path.bond-5.atom-5.atom-6 { animation:chem-light 1.3s; }
-  .scheme.drawn > div:last-child :is(.bond-4.atom-5.atom-3,.bond-19.atom-19.atom-20) { animation:chem-light 1.5s 520ms; }
+  .scheme.drawn > div:last-child path:is(.bond-4.atom-5.atom-3,.bond-19.atom-19.atom-20) { animation:stereo-light 1.5s 520ms; }
 }
 .catalysis { opacity:0; }
 @keyframes react { from { opacity:0; transform:translateY(8px); } }
 @keyframes shaft { from { stroke-dashoffset:210; } }
 @keyframes catalyze { 50% { opacity:1; } to { transform:translateX(165px); opacity:0; } }
+@keyframes stereo-light { 45%,65% { fill:var(--color-model); stroke:var(--color-model); } }
 @keyframes chem-light { 45%,65% { stroke:var(--color-model); stroke-width:3px; } }
 
 @media (max-width:899px) {
@@ -3140,4 +3141,39 @@ main figure > figcaption {
 #chain .readout { max-width:var(--measure); margin-inline:auto; }
 @media (max-width:640px) {
   #firewall button { display:flex; flex-wrap:wrap; gap:var(--space-xs); }
+}
+
+:root {
+  --editorial-tint: rgba(184, 82, 46, 0.11);
+  --editorial-line: rgba(184, 82, 46, 0.62);
+}
+mark.editorial-hl {
+  background: var(--editorial-tint);
+  color: inherit;
+  padding: 0.04em 0.18em;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  text-decoration: underline;
+  text-decoration-color: var(--editorial-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+}
+a.fn-ref {
+  color: var(--color-dark-text);
+  font: 600 0.9em/1 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+a.fn-ref:hover { color: var(--color-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  a.fn-ref { transition: color 160ms ease; }
+}
+p.footnote {
+  max-width: var(--measure);
+  font: 400 13.5px/1.6 var(--font-ui);
+  color: var(--color-ink-2);
+  border-top: 1px solid var(--color-rule);
+  padding-top: calc(var(--space-xs) + var(--space-3xs));
+  margin: calc(-1 * var(--space-2xs)) auto var(--space-lg);
 }

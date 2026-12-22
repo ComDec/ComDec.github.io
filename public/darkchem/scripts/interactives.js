@@ -843,7 +843,7 @@ bind("stages", (i) => {
     i === 2 ? netCopy.stageDimmed : netCopy.stageSubs[2];
   put("explain", detail[i]);
 });
-// Fritsch–Carlson on unit-spaced checkpoint indices. Keep one set of
+// Fritsch-Carlson on unit-spaced checkpoint indices. Keep one set of
 // Bezier controls for both the canvas paths and the continuous cursor.
 function pchip(ys) {
   const slopes = ys.slice(1).map((v, i) => v - ys[i]);
@@ -932,7 +932,7 @@ put(
 <div class="row" id="checkpoints">${map(D.dev_x, (n) => `<button>${n}k</button>`)}</div>
 <div class="row scale-controls"><button id="play">${netCopy.playScaling}</button><input type="range" id="size" min="0" max="1000" step="any" value="1000" aria-label="${netCopy.scaleSliderAria}"></div>
 <output id="scaleValue" for="size" aria-live="off"></output>
-<div class="note">${netCopy.scalingNote}</div>${checkpointTable}`,
+${netCopy.scalingNote ? `<div class="note">${netCopy.scalingNote}</div>` : ""}${checkpointTable}`,
     `<h3>${netCopy.zsH3}</h3>` +
       tabs("firewall", netCopy.firewallTabs) +
       `<div class="scroll" id="ranking"></div><div class="note">${netCopy.zsNote}</div>`,

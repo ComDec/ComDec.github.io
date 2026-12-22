@@ -412,12 +412,10 @@ ${notebook}
 function rectBar() {
   return (
     svg(
-      IS_ZH ? "88 次筛选结果分布" : "88 experimental runs",
-      880,
+      IS_ZH ? "50 组等温筛选结果分布" : "50 isothermal experimental wells",
+      500,
       10,
-      rect(0, 0, 490, 10, dark) +
-        rect(490, 0, 280, 10, stone) +
-        rect(770, 0, 110, 10, black),
+      rect(0, 0, 390, 10, dark) + rect(390, 0, 110, 10, black),
     ) + drugCopy.outcomes
   );
 }
@@ -667,7 +665,7 @@ function rectBar() {
         const [config, name] = label.split(" · ");
         return `<button role="radio"><strong>${config}</strong><span>${name}</span></button>`;
       })}</div>
-      <div class="jak-sites">${map(sites,s=>`<button>${s.num}</button>`)}<small>${c.jakHotspotHint}</small></div>
+      <div class="jak-sites">${map(sites,s=>`<button>${s.num}</button>`)}${c.jakHotspotHint ? `<small class="jak-hint">${c.jakHotspotHint}</small>` : ""}</div>
       <div class="jak-stack"><div class="jak-detail" id="jak-detail" aria-live="polite"></div>
         ${map(details,d=>`<div aria-hidden="true"><b>${d.title}</b><br>${d.body}</div>`)}</div>
     </div>`);
