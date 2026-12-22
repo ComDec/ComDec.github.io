@@ -3194,3 +3194,49 @@ p.footnote {
   padding-top: calc(var(--space-xs) + var(--space-3xs));
   margin: calc(-1 * var(--space-2xs)) auto var(--space-lg);
 }
+
+/* Institutional notes and bibliography */
+.affiliations sup:has(.aff-fn) {
+  font-size: inherit;
+  vertical-align: baseline;
+  line-height: 0;
+}
+a.aff-fn, #citation dt .fn-mark {
+  font: 600 0.78em/0 var(--font-ui);
+  vertical-align: super;
+  margin-left: 1px;
+  color: var(--color-ink-2);
+}
+a.aff-fn:hover, .references .ref-link:hover { color: var(--color-rust); }
+#ainoro-link, #sciol-link { scroll-margin-top: 5rem; }
+:is(#ainoro-link, #sciol-link):target {
+  background: var(--color-paper-2);
+  color: var(--color-dark-text);
+}
+.references-block {
+  max-width: var(--measure);
+  margin-inline: auto;
+  margin-top: 2.25rem;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+.references-block h3 {
+  margin: 0 0 var(--space-md);
+  font: 400 24px/1.25 var(--font-display);
+}
+ol.references {
+  margin: 0;
+  padding-left: 1.65em;
+  font: 400 13.5px/1.65 var(--font-ui);
+  color: var(--color-ink-2);
+}
+.references li::marker { font-variant-numeric: tabular-nums; }
+.references li + li { margin-top: 0.85rem; }
+.references em { color: var(--color-ink); font-style: italic; }
+.references .ref-link {
+  color: var(--color-dark-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
