@@ -100,6 +100,9 @@
       }
     };
     const observer = new ResizeObserver(request);
+    root.addEventListener("animationend", e => {
+      if (e.animationName === "settle-in") request();
+    });
     function mark(i) {
       root
         .querySelectorAll("[data-link]")
@@ -107,8 +110,25 @@
       layer
         .querySelectorAll("g")
         .forEach(
-          (g, k) => (g.style.opacity = i == null ? 1 : i === k ? 0.96 : 0.16),
+          g => {
+            const k = +g.dataset.source;
+            g.classList.toggle("lit", i === k);
+            g.style.opacity = i == null || i === k ? 1 : 0.16;
+          },
         );
+      if (!outputs.length) {
+        if (root.id === "si" && !$("#ord").hidden)
+          $("#ord").classList.toggle("lit", i != null);
+        return;
+      }
+      // Scheme and energy table feed the profile. TS drawings and prose
+      // explain the selected transfer, or the graph in structured view.
+      const target = $("#graph").hidden ? outputs[[0, 1, 1, 0][i]] : $("#graph");
+      outputs.forEach(el => {
+        const lit = i != null && el === target;
+        el.classList.toggle("linked-output", lit);
+        layer.querySelector('[data-to="' + el.id + '"]')?.classList.toggle("lit", lit);
+      });
     }
     function draw() {
       pending = false;
@@ -146,16 +166,18 @@
           const d = lab
             ? `M${x} ${y} H${edge} ` + path(edge, y, X, Y)
             : path(x, y, cx, cy) + (b ? path(cx, cy, X, Y) : "");
-          return `<g fill="none" stroke="${dark}"><path d="${d}" opacity=".32"/><path class="flow" d="${d}" stroke-width="2"/>${dot(x, y, 3, dark) + (b ? dot(X, Y, 3, dark) : "")}</g>`;
+          return `<g data-source="${src.dataset.link}" fill="none" stroke="${dark}"><path d="${d}" opacity=".32"/><path class="flow" d="${d}" stroke-width="2"/>${dot(x, y, 3, dark) + (b ? dot(X, Y, 3, dark) : "")}</g>`;
         }) +
         map(outputs, (el) => {
           if (!el.getClientRects().length) return "";
           const b = el.getBoundingClientRect(),
             x = b.left - box.left - (el.id === "graph" ? 0 : 10),
             y = b.top + b.height / 2 - box.top;
-          return `<path fill="none" stroke="${dark}" opacity=".45" d="${path(cx, cy, x, y)}"/>${dot(x, y, 3, dark)}`;
+          return `<path data-to="${el.id}" fill="none" stroke="${dark}" opacity=".45" d="${path(cx, cy, x, y)}"/>${dot(x, y, 3, dark)}`;
         }) +
         (lab ? "" : ring);
+      const selected = root.querySelector("[data-link].lit");
+      if (selected) mark(+selected.dataset.link);
     }
     return () => {
       observer.disconnect();
@@ -164,8 +186,8 @@
       links().forEach(([a, b], i) => {
         for (const e of [a, b].filter(Boolean)) {
           observer.observe(e);
-          e.dataset.link = i;
-          if (root.id !== "mech") e.dataset.point = String(i);
+          if (!lab) e.dataset.link = i;
+          if (root.id !== "mech") e.dataset.point = e.dataset.link;
           e.dataset.tip = e.getAttribute("aria-label") || e.textContent.trim();
         }
       });
@@ -369,6 +391,7 @@
       try {
         await navigator.clipboard.writeText(smiles);
         this.textContent = V.copied;
+        settle(this, true);
       } catch {
         const selection = getSelection();
         selection.selectAllChildren(root.querySelector("code"));
@@ -601,14 +624,21 @@
                 return;
               }
               b.textContent = V.copied;
+              settle(b, true);
             }),
         );
-      for (const b of $("#hand").querySelectorAll("button"))
-        b.onclick = () => {
-          const s = +b.dataset.step,
-            j = +b.dataset.box;
-          if (s !== k) $("#steps").children[s].click();
+      for (const b of $("#hand").querySelectorAll("button")) {
+        const s = +b.dataset.step;
+        if (s === k) continue;
+        b.onclick = () => $("#steps").children[s].click();
+        // An annotation on the other step needs its own record and links.
+        b.onpointermove = e => {
+          if (e.pointerType !== "mouse") return;
+          b.click();
+          const box = $("#hand [data-step='" + s + "'][data-box='" + b.dataset.box + "']");
+          box?.onpointerenter?.();
         };
+      }
       labLinks();
     });
   });
@@ -650,7 +680,7 @@
               (i
                 ? line(X(i - 1), Y(energies[i - 1]), X(i), Y(e), ink, 1.5)
                 : "") +
-              dot(X(i), Y(e), 3, ink) +
+              dot(X(i), Y(e), 3, ink, "none", 'class="state-node"') +
               txt(X(i), Y(e) + (i % 2 ? -9 : 16), sign(e), 11),
           ) +
           `<circle id="cursor" r="6" fill="${dark}" stroke="${paper}"/>` +
@@ -661,6 +691,15 @@
           ),
       ),
   );
+  // The transparent phase buttons must keep their full click area.
+  const profile = $("#profile svg");
+  const nodes = [...profile.querySelectorAll(".state-node")];
+  profile.onpointermove = e => {
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(profile.getScreenCTM().inverse());
+    nodes.forEach((n, i) => n.classList.toggle("near",
+      Math.hypot(pt.x - X(i), pt.y - Y(energies[i])) < 9));
+  };
+  profile.onpointerleave = () => nodes.forEach(n => n.classList.remove("near"));
   const ts = Viewers.molecule("ts3d"),
     slider = $("#coordinate"),
     play = $("#playPath");

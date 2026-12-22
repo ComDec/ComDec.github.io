@@ -207,11 +207,27 @@ put(
       ),
   ) + motion,
 );
-function tipBalance(g) {
+function tipBalance(g, preset = false) {
+  const parts = [$("#beam"), $("#balanceDot")];
+  const animate = preset && !reduced.matches;
+  const start = animate && parts.map(el => getComputedStyle(el).transform);
+  const previous = +$("#gap").value;
+  for (const el of parts) el.getAnimations().forEach(a => a.cancel());
   $("#gap").value = g;
   $("#beam").style.transform = `rotate(${-g * 10}deg)`;
   $("#balanceDot").style.transform =
     `translate(${g * 62.5}px,${-eeAt(g) * 1.5}px)`;
+  if (animate && previous !== g) {
+    const peak = g + (g - previous) * .018;
+    const overshoot = [`rotate(${-peak * 10}deg)`,
+      `translate(${peak * 62.5}px,${-eeAt(peak) * 1.5}px)`];
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--unfold").trim();
+    parts.forEach((el, i) => el.animate([
+      { transform: start[i], easing },
+      { transform: overshoot[i], offset: .73, easing },
+      { transform: el.style.transform },
+    ], 510));
+  }
   put(
     "gapValue",
     g.toFixed(2) + " kcal/mol   ≈   " + Math.round(eeAt(g)) + "% ee",
@@ -220,7 +236,7 @@ function tipBalance(g) {
     b.setAttribute("aria-pressed", landmarks[i] === g),
   );
 }
-bind("preset", (i) => tipBalance(landmarks[i]));
+bind("preset", (i, clicked) => tipBalance(landmarks[i], clicked));
 tipBalance(1.03);
 $("#gap").oninput = (e) => tipBalance(+e.target.value);
 $("#mirror").insertAdjacentHTML("afterend", motion);
@@ -492,7 +508,7 @@ function rectBar() {
   tip.role = "tooltip";
   document.body.append(tip);
   for (let el of document.querySelectorAll(
-    "#scale rect,#atlas rect,#hero path,#ocsr-bars rect,#scalePlot,#slivers>div,#hand button,#fields .field",
+    "#hero path,#scalePlot,#slivers>div,#hand button,#fields .field",
   )) {
     el.dataset.point = el.dataset.link || "value";
     const title = el.querySelector("title");
@@ -506,6 +522,14 @@ function rectBar() {
   }
   $("#hero path").dataset.tip = heroCopy.tipMain;
   $("#hero .rise path").dataset.tip = heroCopy.tipSI;
+  for (const row of document.querySelectorAll(".metric")) {
+    row.dataset.point = row.dataset.role ?? "value";
+    row.dataset.tip = [...row.querySelectorAll("text")].map(t => t.textContent).join(" · ");
+    row.querySelectorAll("title").forEach(t => t.remove());
+  }
+  $("#ledger").addEventListener("toggle", e => {
+    if (e.target.open) settle("#ledger > :not(summary)");
+  });
   let pinned, active, group;
   function clear() {
     group
@@ -515,23 +539,29 @@ function rectBar() {
     tip.hidden = true;
   }
   function show(el, e) {
-    if (pinned && el !== pinned) return;
+    if (pinned && el !== pinned) {
+      if (!pinned.closest("#llms,#atlas") && !el?.closest("#llms,#atlas")) return;
+      unpin();
+    }
     if (active !== el) {
       clear();
       if (!el) return;
       active = el;
       group =
-        el.closest("#llms,#mech,#si,#lab") ||
+        el.closest("#llms,#atlas,#mech,#si,#lab") ||
         el.closest(".barGrid,svg,tbody,#mosaic,.assembly") ||
         el.parentNode;
       for (let n of group.querySelectorAll("[data-point]")) {
         let same =
           n === el ||
-          (["llms", "mech", "si", "lab"].includes(group.id) &&
+          (["llms", "atlas", "mech", "si", "lab"].includes(group.id) &&
             n.dataset.point === el.dataset.point);
         n.classList.add(same ? "pointActive" : "pointDim");
       }
-      if (group.id === "llms") modelReadout(+el.dataset.point);
+      if (group.id === "llms") {
+        modelReadout(+el.dataset.point);
+        settle("#modelnote span");
+      }
     }
     if (!el || (el.closest("#mosaic") && $("#inspector").open)) return;
     tip.textContent = (
@@ -554,10 +584,16 @@ function rectBar() {
   });
   function unpin() {
     group
-      ?.querySelectorAll("[data-point][aria-pressed=true]")
+      ?.querySelectorAll("[data-point][aria-pressed=true],.metric rect[aria-pressed=true]")
       .forEach((el) => el.setAttribute("aria-pressed", "false"));
     pinned = null;
     clear();
+  }
+  for (const region of document.querySelectorAll(".paretos,#atlas")) {
+    region.addEventListener("pointerleave", unpin);
+    region.addEventListener("focusout", e => {
+      if (!region.contains(e.relatedTarget)) unpin();
+    });
   }
   document.addEventListener("click", (e) => {
     const el = hit(e),
@@ -567,7 +603,7 @@ function rectBar() {
       show(el, e);
       pinned = el;
       group
-        .querySelectorAll(".pointActive")
+        .querySelectorAll(".pointActive,.metric.pointActive rect")
         .forEach((n) => n.setAttribute("aria-pressed", "true"));
     }
   });

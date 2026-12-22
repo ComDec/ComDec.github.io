@@ -54,13 +54,37 @@ const grid = (a, b, cls = "") =>
   `<div class="grid ${cls}"><div>${a}</div><div>${b}</div></div>`;
 const tabs = (id, labels) =>
   `<div class="tabs" id="${id}">${map(labels, (l, i) => `<button aria-pressed="${i === 0}">${l}</button>`)}</div>`;
+const panels = {
+  compareRaw: "#comparison", cases: "#si", format: "#record,#ord",
+  pages: "#lab", steps: "#lab", phases: "#profile,#transfer,#graph",
+  mechView: "#transfer,#graph", firewall: "#ranking", mirror: "#stages",
+  stages: "#explain", units: "#fisher",
+};
+function settle(selector, pulse = false) {
+  if (reduced.matches) return;
+  const targets = typeof selector === "string" ? document.querySelectorAll(selector) : [selector];
+  targets.forEach(el => {
+    if (el.hidden) return;
+    el.classList.remove("settling", "confirming");
+    void el.offsetWidth;
+    const name = pulse ? "confirming" : "settling";
+    el.classList.add(name);
+    el.addEventListener("animationend", function end(e) {
+      if (e.target !== el) return;
+      el.classList.remove(name);
+      el.removeEventListener("animationend", end);
+    });
+  });
+}
 function bind(id, fn) {
   const buttons = [...$("#" + id).children];
   buttons.forEach(
     (b, i) =>
       (b.onclick = () => {
         buttons.forEach((el) => el.setAttribute("aria-pressed", el === b));
-        fn(i);
+        fn(i, true);
+        if (panels[id]) settle(panels[id]);
+        if (id === "mirror" || id === "stages") settle("#chain .readout", true);
       }),
   );
   buttons.forEach((el, i) => el.setAttribute("aria-pressed", i === 0));
@@ -156,6 +180,11 @@ new ResizeObserver(() => {
 }).observe($("#hero"));
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+reduced.addEventListener("change", () => {
+  if (!reduced.matches) return;
+  document.querySelectorAll("#beam,#balanceDot,#remap circle").forEach(el =>
+    el.getAnimations().forEach(a => a.cancel()));
+});
 const accent = "var(--color-dark-text)";
 put(
   "hero",
@@ -229,6 +258,7 @@ function bars(labels, values, colors, w = 460, suffix = "") {
     map(
       values,
       (v, i) =>
+        `<g class="metric" data-role="${i}" style="--row:${i}">` +
         txt(0, i * 47 + 16, labels[i], 15, "start") +
         txt(w, i * 47 + 16, v.toLocaleString("en-US") + suffix, 15, "end") +
         rect(
@@ -238,7 +268,7 @@ function bars(labels, values, colors, w = 460, suffix = "") {
           9,
           colors[i],
           labels[i] + " " + v + suffix,
-        ),
+        ) + "</g>",
     ),
   );
 }
@@ -254,7 +284,8 @@ put(
         const y = i * 54,
           c = i === 3 ? deep : ink;
         return (
-          txt(
+          `<g class="metric" style="--row:${i}">` +
+        txt(
             0,
             y + 20,
             scaleCopy.scaleLabels[i],
@@ -271,7 +302,7 @@ put(
             "end",
             c,
           ) +
-          rect(0, y + 30, (960 * n) / 175839, i === 3 ? 16 : 10, c)
+          rect(0, y + 30, (960 * n) / 175839, i === 3 ? 16 : 10, c) + "</g>"
         );
       }),
     ) +
@@ -329,6 +360,7 @@ const chart = svg(
             ? ` (${matches})`
             : ` (+${(score - prior).toFixed(digits)} pp)`;
       return (
+        `<g class="metric" style="--row:${i}">` +
         txt(
           0,
           y + 13,
@@ -351,7 +383,7 @@ const chart = svg(
         (prior != null
           ? rect(x0, y + 21, prior * barScale, 10, "var(--color-ink-2)") +
             txt(scoreX, y + 32, pct(prior), 14, "end")
-          : txt(x0, y + 34, verifyCopy.ocsrNoBaseline, 13, "start"))
+          : txt(x0, y + 34, verifyCopy.ocsrNoBaseline, 13, "start")) + "</g>"
       );
     }),
 );
@@ -373,7 +405,12 @@ function pareto(k) {
     y = (v) => 281 - v * 6.5;
   let best = -1,
     path = "",
-    marks = "";
+    marks = "", prevX, prevY, arrival = 240, gray = 0;
+  function segment(kind, d, length, duration) {
+    path += `<path class="step ${kind}" d="${d}" fill="none" stroke="${dark}" stroke-width="2"
+      stroke-dasharray="${length}" style="--length:${length};--delay:${arrival}ms;--duration:${duration}ms"/>`;
+    arrival += duration;
+  }
   const offsets = k
     ? { 13: [-5, -32], 11: [-8, -39], 4: [-8, -10], 0: [-10, 5], 2: [-8, -12] }
     : {
@@ -392,21 +429,29 @@ function pareto(k) {
       b = y(score),
       front = score > best;
     if (front) {
-      path += path ? `H${a}V${b}` : `M${a} ${b}`;
+      if (prevX != null) {
+        segment("run", `M${prevX} ${prevY} H${a}`, a - prevX, 150);
+        segment("riser", `M${a} ${prevY} V${b}`, prevY - b, 160);
+      }
+      prevX = a;
+      prevY = b;
       best = score;
     }
     const [dx, dy] = offsets[i] || [8, -8];
     marks += pick(
       i,
       r.model + " · " + score + "% · $" + cost(spend(r, k)),
+      `<g class="${front ? "frontier" : "dominated"}" style="--delay:${front ? arrival : gray++ * 10}ms">` +
       dot(
         a,
         b,
         5,
         front ? dark : paper,
         front ? dark : ink,
-        front ? "" : 'opacity=".50"',
+        'class="model-dot"',
       ) +
+        dot(a, b, 10, "none", dark, 'class="halo"') +
+        (front ? dot(a, b, 6, "none", dark, 'class="pareto-ring"') : "") +
         (front
           ? txt(
               a + dx,
@@ -419,9 +464,10 @@ function pareto(k) {
               dx < 0 && a > 160 ? "end" : "start",
               deep,
             )
-          : ""),
+          : "") + "</g>",
     );
   }
+  segment("plateau", `M${prevX} ${prevY} H483`, 483 - prevX, 180);
   return svg(
     llmCopy.paretoAria,
     514,
@@ -436,7 +482,7 @@ function pareto(k) {
         ? line(43, y(16.8), 483, y(16.8), ink, 1, 'stroke-dasharray="4 4"') +
           txt(459, 165, llmCopy.randomLabel, 12, "end")
         : "") +
-      `<path d="${path}H483" fill="none" stroke="${dark}" stroke-width="2"/>` +
+      path +
       marks,
   );
 }
@@ -447,11 +493,11 @@ put(
     `<h3>${llmCopy.rightTitle}</h3>` + pareto(1),
     "paretos",
   ) +
-    `<div id="modelnote" class="readout"></div><footer>${llmCopy.footer}</footer>`,
+    `<div id="modelnote" class="readout"><span></span><button id="replayClimb">${llmCopy.replayClimb}</button></div><footer>${llmCopy.footer}</footer>`,
 );
 function modelReadout(i) {
   const r = D.llmsCost15[i];
-  $("#modelnote").textContent =
+  $("#modelnote span").textContent =
     r.model +
     map(
       [0, 1],
@@ -460,6 +506,28 @@ function modelReadout(i) {
     );
 }
 modelReadout(0);
+const reveal = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (e.intersectionRatio < 0.28) continue;
+    e.target.classList.add("entered");
+    reveal.unobserve(e.target);
+  }
+}, {threshold: 0.28});
+for (const id of ["llms", "histograms", "scale", "atlas", "ocsr-bars", "scaling"]) {
+  const el = $("#" + id);
+  if (reduced.matches) el.classList.add("entered");
+  else reveal.observe(el);
+}
+$("#histograms").querySelectorAll("[data-point]").forEach(g =>
+  g.style.setProperty("--row", g.dataset.point % 50));
+$("#replayClimb").onclick = () => {
+  if (reduced.matches) return;
+  const chart = $("#llms");
+  reveal.unobserve(chart);
+  chart.classList.remove("entered");
+  void chart.offsetWidth;
+  chart.classList.add("entered");
+};
 let mix = 0,
   raf,
   cursor = 92;
@@ -480,7 +548,7 @@ bind("units", (i) => {
     document.querySelectorAll("#remap circle").forEach((c, k) =>
       c.animate([{ transform: old[k] }, { transform: c.style.transform }], {
         duration: 450,
-        easing: "ease-in-out",
+        easing: getComputedStyle(document.documentElement).getPropertyValue("--unfold").trim(),
       }),
     );
   const root = $("#fisher"),
@@ -889,6 +957,7 @@ $("#copy").onclick = async function () {
     getSelection().removeAllRanges();
   }
   this.textContent = verifyCopy.copied;
+  settle("#copy", true);
   setTimeout(() => (this.textContent = T.secResources.copyBib), 1800);
 };
 

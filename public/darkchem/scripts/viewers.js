@@ -615,6 +615,22 @@ const Viewers = (() => {
       slider = $("#size"),
       play = $("#play"),
       ghost = document.createElement("canvas");
+    // Draw the same cubic segments as the canvas, then hand back to its
+    // checkpoint mask on completion or the first direct interaction.
+    canvas.insertAdjacentHTML("afterend",
+      '<svg class="curve-intro" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" fill="none" stroke="var(--color-model)" stroke-width="3"/></svg>');
+    const intro = $(".curve-intro"), trace = intro.firstChild;
+    let drawing = !reduced.matches;
+    function finishIntro() {
+      if (!drawing) return;
+      drawing = false;
+      intro.style.display = "none";
+      wake();
+    }
+    trace.addEventListener("animationend", finishIntro);
+    $("#scaling").addEventListener("pointerdown", finishIntro);
+    $("#scaling").addEventListener("keydown", finishIntro);
+    reduced.addEventListener("change", finishIntro);
     let u = 4,
       target = 4,
       velocity = 0,
@@ -732,6 +748,12 @@ const Viewers = (() => {
             ),
           );
           spline.path = p;
+          if (i === 18 && drawing) {
+            intro.setAttribute("viewBox", `0 0 ${w} ${h}`);
+            trace.setAttribute("d", `M${left} ${Y(spline.at(0))}` +
+              spline.segments.map(([, b, c, d], j) =>
+                `C${X(j + 1/3)} ${Y(b)} ${X(j + 2/3)} ${Y(c)} ${X(j + 1)} ${Y(d)}`).join(""));
+          }
         });
         const band = new Path2D();
         for (const direction of [1, -1])
@@ -758,7 +780,7 @@ const Viewers = (() => {
           g.fill(ghost.band);
         }
         series.forEach(({ spline }, i) => {
-          if (i < 17 && mobile) return;
+          if ((i < 17 && mobile) || (drawing && i === 18)) return;
           g.strokeStyle = color(i === 18 ? "model" : "ink-2");
           g.lineWidth = i === 18 ? 3 : i === 17 ? 2 : 1;
           g.setLineDash(i === 17 ? [6, 4] : []);
