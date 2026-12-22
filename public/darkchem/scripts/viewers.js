@@ -15,18 +15,33 @@ const Viewers = (() => {
       else job.last = 0;
     }
   }
-  const observer = new IntersectionObserver((entries) => {
+  function refresh(j) {
+    j.visible = j.inView && !document.hidden;
+    j.last = 0;
+    if (j.visible) j.wake();
+    else {
+      queue.delete(j);
+      if (!queue.size && frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    }
+  }
+  document.addEventListener("visibilitychange", () => jobs.forEach(refresh));
+  function observe(entries) {
     for (const e of entries) {
       const j = jobs.get(e.target);
-      j.visible = e.isIntersecting;
-      j.last = 0;
-      if (j.visible) j.wake();
-      else queue.delete(j);
+      j.inView = e.isIntersecting && e.intersectionRatio >= j.threshold;
+      refresh(j);
     }
-  });
-  function schedule(el, draw) {
+  }
+  const observer = new IntersectionObserver(observe);
+  const pocketObserver = new IntersectionObserver(observe, { threshold: 0.08 });
+  function schedule(el, draw, visibility = observer) {
     const j = {
       draw,
+      threshold: visibility.thresholds[0],
+      inView: false,
       visible: false,
       last: 0,
       wake() {
@@ -36,7 +51,7 @@ const Viewers = (() => {
       },
     };
     jobs.set(el, j);
-    observer.observe(el);
+    visibility.observe(el);
     new ResizeObserver(j.wake).observe(el);
     document.fonts.ready.then(j.wake);
     return j.wake;
@@ -513,7 +528,8 @@ const Viewers = (() => {
     });
     const trackDrag = (e) => {
       if (origin)
-        dragMoved ||= Math.hypot(e.clientX - origin[0], e.clientY - origin[1]) >= 5;
+        dragMoved ||=
+          Math.hypot(e.clientX - origin[0], e.clientY - origin[1]) >= 5;
     };
     el.addEventListener("pointermove", trackDrag);
     el.addEventListener("pointerup", (e) => {
@@ -617,9 +633,12 @@ const Viewers = (() => {
       ghost = document.createElement("canvas");
     // Draw the same cubic segments as the canvas, then hand back to its
     // checkpoint mask on completion or the first direct interaction.
-    canvas.insertAdjacentHTML("afterend",
-      '<svg class="curve-intro" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" fill="none" stroke="var(--color-model)" stroke-width="3"/></svg>');
-    const intro = $(".curve-intro"), trace = intro.firstChild;
+    canvas.insertAdjacentHTML(
+      "afterend",
+      '<svg class="curve-intro" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" fill="none" stroke="var(--color-model)" stroke-width="3"/></svg>',
+    );
+    const intro = $(".curve-intro"),
+      trace = intro.firstChild;
     let drawing = !reduced.matches;
     function finishIntro() {
       if (!drawing) return;
@@ -750,9 +769,16 @@ const Viewers = (() => {
           spline.path = p;
           if (i === 18 && drawing) {
             intro.setAttribute("viewBox", `0 0 ${w} ${h}`);
-            trace.setAttribute("d", `M${left} ${Y(spline.at(0))}` +
-              spline.segments.map(([, b, c, d], j) =>
-                `C${X(j + 1/3)} ${Y(b)} ${X(j + 2/3)} ${Y(c)} ${X(j + 1)} ${Y(d)}`).join(""));
+            trace.setAttribute(
+              "d",
+              `M${left} ${Y(spline.at(0))}` +
+                spline.segments
+                  .map(
+                    ([, b, c, d], j) =>
+                      `C${X(j + 1 / 3)} ${Y(b)} ${X(j + 2 / 3)} ${Y(c)} ${X(j + 1)} ${Y(d)}`,
+                  )
+                  .join(""),
+            );
           }
         });
         const band = new Path2D();
@@ -1019,5 +1045,655 @@ const Viewers = (() => {
     };
     sync();
   }
-  return { schedule, wall, molecule, scaling };
+  function jak3d(stage, { labels, reset }) {
+    const data = D.jak3d,
+      canvas = stage.querySelector("canvas"),
+      pins = [...stage.querySelectorAll(".hotspot")];
+    const [minus, plus, home, spin] =
+      stage.querySelectorAll(".jak-tools button");
+    const ink = "#1C1917",
+      paper = "#F4F0E6",
+      blue = "#2D6080",
+      red = "#B8522E",
+      white = "#FAF9F5";
+    const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
+      mix = (a, b, t) => a + (b - a) * t;
+    const blend = (a, b, t) =>
+      "rgb(" + a.map((x, i) => Math.round(mix(x, b[i], t))).join(",") + ")";
+    const placements = new Map();
+    const presets = [
+      [0, 0, 1, 1],
+      [-10, 4, 1.4, -3.8],
+      [14, -5, 1.26, 2],
+      [-14, 12, 1.12, 5],
+    ];
+    let camera = presets[0].slice(),
+      target = -1,
+      flight,
+      morph = 0,
+      swap,
+      orbit = false,
+      sway = 0,
+      yawOffset = 0,
+      pitchOffset = 0,
+      entrance = 0,
+      clock = 0,
+      origin;
+    const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3);
+    function stop() {
+      orbit = false;
+      spin.textContent = verifyCopy.orbit;
+      spin.setAttribute("aria-pressed", "false");
+    }
+    function snap() {
+      spin.disabled = reduced.matches;
+      if (reduced.matches) {
+        entrance = 1;
+        clock = sway = yawOffset = pitchOffset = 0;
+        stop();
+        if (flight) camera = flight.end.slice();
+        if (swap) morph = swap.end;
+        flight = swap = null;
+      }
+      wake();
+    }
+    function manual() {
+      stop();
+      flight = null;
+      wake();
+    }
+    function zoom(k) {
+      manual();
+      camera[2] = clamp(camera[2] * k, 0.72, 1.75);
+    }
+    minus.onclick = () => zoom(1 / 1.15);
+    plus.onclick = () => zoom(1.15);
+    home.onclick = () => {
+      target = null;
+      reset();
+    };
+    // Transfer the displayed pose to the controls without a jump on grab.
+    function takeControl() {
+      camera[0] += yawOffset * 180 / Math.PI;
+      camera[1] += pitchOffset * 180 / Math.PI;
+      entrance = 1;
+      sway = yawOffset = pitchOffset = 0;
+    }
+    spin.onclick = () => {
+      if (orbit) stop();
+      else if (!reduced.matches) {
+        flight = null;
+        orbit = true;
+        takeControl();
+        spin.textContent = verifyCopy.stopOrbit;
+        spin.setAttribute("aria-pressed", "true");
+        wake();
+      }
+    };
+    drag(
+      canvas,
+      (e) => {
+        manual();
+        takeControl();
+        origin = [e.clientX, e.clientY, ...camera];
+      },
+      (e) => {
+        const [x, y, yaw, pitch] = origin,
+          dx = e.clientX - x,
+          dy = e.clientY - y;
+        if (e.pointerType === "touch" && !origin.locked) {
+          if (Math.abs(dx) < 5 || Math.abs(dx) < Math.abs(dy)) return;
+          origin.locked = true;
+        }
+        camera[0] = yaw + dx * 0.5;
+        camera[1] = clamp(pitch + dy * 0.5, -80, 80);
+        wake();
+      },
+    );
+    canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = () => {
+      origin = null;
+    };
+    canvas.onkeydown = (e) => {
+      const d = {
+        ArrowLeft: [-5, 0],
+        ArrowRight: [5, 0],
+        ArrowUp: [0, -5],
+        ArrowDown: [0, 5],
+      }[e.key];
+      if (!d) return;
+      e.preventDefault();
+      manual();
+      camera[0] += d[0];
+      camera[1] = clamp(camera[1] + d[1], -80, 80);
+    };
+    const wake = schedule(canvas, (dt, now) => {
+      if (flight) {
+        const t = clamp((now - flight.start) / 520);
+        camera = flight.end.map((x, i) => mix(flight.from[i], x, ease(t)));
+        if (t === 1) {
+          camera = flight.end.slice();
+          flight = null;
+        }
+      }
+      if (swap) {
+        const t = clamp((now - swap.start) / 560);
+        morph = mix(swap.from, swap.end, ease(t));
+        if (t === 1) {
+          morph = swap.end;
+          swap = null;
+        }
+      }
+      const live = !reduced.matches;
+      if (live) {
+        clock += dt;
+        if (orbit) camera[0] = (camera[0] + dt * 18) % 360;
+        const amplitude = origin || orbit ? 0 : target >= 0 ? 0.35 : 1;
+        sway += (amplitude - sway) * (1 - Math.exp(-5 * dt));
+        entrance = clamp(entrance + dt / 0.85);
+        yawOffset = 0.20 * (1 - entrance) ** 3 + sway * 0.052 * Math.sin(clock * 0.48);
+        pitchOffset = sway * 0.024 * Math.cos(clock * 0.34);
+      }
+      const s = surface(canvas);
+      if (!s) return false;
+      const { c, w, h } = s,
+        small = w < 430,
+        [yaw, pitch, zoom, pan] = camera;
+      canvas.dataset.yaw = yaw;
+      canvas.dataset.pitch = pitch;
+      canvas.dataset.morph = morph;
+      const rad = Math.PI / 180,
+        a = yaw * rad + yawOffset,
+        b = (pitch - 74) * rad + pitchOffset,
+        scale = Math.min(w / 28, h / 16) * zoom;
+      const cx = w / 2 - pan * scale,
+        cy = h * (small ? 0.47 : 0.52);
+      function project([x, y, z]) {
+        const X = x * Math.cos(a) + z * Math.sin(a),
+          Z = z * Math.cos(a) - x * Math.sin(a);
+        const Y = y * Math.cos(b) - Z * Math.sin(b),
+          depth = y * Math.sin(b) + Z * Math.cos(b);
+        const k = (scale * 65) / (65 - depth);
+        return { x: cx + k * X, y: cy - k * Y, z: depth, k };
+      }
+      const active = blend([45, 96, 128], [184, 82, 46], morph),
+        focus = (i) => (target < 0 || target === i ? 1 : 0.42);
+      const nodes = data.A.map((p, i) =>
+        project(p.map((x, j) => mix(x, data.B[i][j], morph))),
+      );
+      // jak.py aligns +X with cleft entry and +Y toward the glycine-rich loop.
+      const bob = 0.22 * Math.sin(2 * Math.PI * clock / 3.6);
+      const anchors = data.anchors.map(project),
+        ghost = data.atp.nodes.map(([x, y, z]) =>
+          project([x + 0.28 + bob, y * 0.74, z + y * 0.67]),
+        );
+      const wash = c.createRadialGradient(w / 2, cy, 0, w / 2, cy, w * 0.55);
+      wash.addColorStop(0, "#ECE4D3");
+      wash.addColorStop(1, paper);
+      c.fillStyle = wash;
+      c.fillRect(0, 0, w, h);
+      c.lineCap = c.lineJoin = "round";
+      function disk(x, y, r, color) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(x, y, r, 0, 2 * Math.PI);
+        c.fill();
+      }
+      function line(p, q, width, color, dx = 0, dy = 0) {
+        c.beginPath();
+        c.moveTo(p.x + dx, p.y + dy);
+        c.lineTo(q.x + dx, q.y + dy);
+        c.strokeStyle = color;
+        c.lineWidth = width;
+        c.stroke();
+      }
+      c.save();
+      c.translate(w * 0.48, h * 0.88);
+      c.scale(1, 0.1);
+      c.filter = "blur(7px)";
+      disk(0, 0, w * 0.35, "#5C483D36");
+      c.restore();
+      // Offset terminator follows the fixed upper-left studio light.
+      function cel({ x, y }, r, base, shade, hatch = false) {
+        disk(x, y, r, base);
+        c.save();
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.clip();
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.moveTo(x + 0.72 * r, y - 0.4 * r);
+        c.arc(x - 0.28 * r, y - 0.4 * r, r, 0, Math.PI * 2);
+        c.clip("evenodd");
+        c.fillStyle = shade;
+        c.fillRect(x - r, y - r, 2 * r, 2 * r);
+        if (hatch)
+          for (let i = 0; i < 4; i++) {
+            const v = x + r * (0.38 + i * 0.15);
+            line(
+              { x: v - r * 0.53, y: y + r },
+              { x: v + r * 0.44, y: y - r * 0.42 },
+              0.85,
+              "rgba(28,25,23,.16)",
+            );
+          }
+        c.restore();
+      }
+      const palette = {
+        nlobe: ["#EFE8DA", "#D9CCB5"],
+        clobe: ["#E8DFCE", "#CEBFA4"],
+        hinge: ["#E3D9C6", "#CEBFA4"],
+      };
+      function thermal([x, y, z], weight = 1) {
+        const phase = clock * 1.65 + x * 0.28 + z * 0.17;
+        const dy = live ? 0.045 * (1 - morph) * weight * Math.sin(phase) : 0;
+        return project([x, y + dy, z]);
+      }
+      const beads = data.beads
+        .map(({ p, r, part }) => ({ ...thermal(p), r, part }))
+        .sort((p, q) => p.z - q.z);
+      for (const layer of [
+        beads.filter((p) => p.z < -3),
+        beads.filter((p) => p.z >= -3),
+      ]) {
+        for (const outline of [true, false])
+          for (const p of layer) {
+            c.globalAlpha = focus(p.part === "hinge" ? 0 : 1);
+            if (outline)
+              disk(p.x, p.y, p.r * p.k + 2.3, p.z < -3 ? "#756B5D" : ink);
+            else
+              cel(p, p.r * p.k, ...palette[p.part], p.z < -0.5 || p.r > 2.05);
+          }
+      }
+      const queue = [];
+      function add(z, alpha, draw) {
+        queue.push({ z, alpha, draw });
+      }
+      const breath = 0.14 * (1 - morph) * Math.sin(2 * Math.PI * clock / 4.2);
+      // B atom 26 (F) approaches residue 883 at spline sample 12.
+      const clash = data.ploop[12].map((v, i) => v - data.B[26][i]);
+      const cycle = clock % 1.8;
+      const flutter = 0.085 * morph * Math.exp(-2.5 * cycle) *
+        Math.sin(10 * Math.PI * cycle) / Math.hypot(...clash);
+      const loop = data.ploop.map(([x, y, z], i) => {
+        const weight = clamp(
+          Math.min(i - data.apex[0] + 4, data.apex.at(-1) + 4 - i) / 4,
+        );
+        const kick = flutter * Math.exp(-0.25 * (i - 12) ** 2);
+        return project([
+          x + kick * clash[0],
+          y + weight * (0.85 * clamp((morph - 0.55) / 0.45) + breath) + kick * clash[1],
+          z + kick * clash[2],
+        ]);
+      });
+      function ribbon(points, part) {
+        const hero = part === "ploop",
+          hinge = part === "hinge";
+        const base = hero
+          ? "#FAF6EC"
+          : hinge
+            ? "#EDE3D0"
+            : part === "nlobe"
+              ? "#E7DEC9"
+              : "#DFD4BE";
+        // Muted ribbons form a continuous background behind the focus.
+        // Stroke the entire path once per pass so no internal caps remain.
+        if (focus(hinge ? 0 : 1) < 1) {
+          const width = scale * (hero ? 0.94 : hinge ? 0.82 : 0.65);
+          const fill = hero ? "#F7F3E9" : hinge ? "#F1EBDD"
+            : part === "nlobe" ? "#EFE8DA" : "#EBE4D5";
+          add(-30, 1, () => {
+            c.beginPath();
+            for (const p of points) c.lineTo(p.x, p.y);
+            c.strokeStyle = "#B5AC9D";
+            c.lineWidth = width + 3;
+            c.stroke();
+            c.strokeStyle = fill;
+            c.lineWidth = width;
+            c.stroke();
+          });
+          return;
+        }
+        // Stroke neighboring spans together to avoid seams at the joins.
+        for (let i = 0; i < points.length - 1; i += 4) {
+          const path = points.slice(i, i + 5),
+            z = path.reduce((s, p) => s + p.z, 0) / path.length;
+          // Cut away foreground framing spans inside the ligand window.
+          // The overhanging loop always participates at its actual depth.
+          const recessed =
+            !hero &&
+            path.some((p) =>
+              [...nodes, ...anchors].some(
+                (q) =>
+                  p.z > q.z - 1 &&
+                  Math.hypot(p.x - q.x, p.y - q.y) < scale * 2.4,
+              ),
+            );
+          const depth = recessed ? -12 + z * 0.2 : z;
+          const width = scale * (hero ? 0.94 : hinge ? 0.82 : 0.65);
+
+          const body =
+            hero && i >= 8 && i <= 16
+              ? blend([250, 246, 236], [244, 221, 211], morph)
+              : base;
+          for (let pass = 0; pass < 4; pass++) {
+            const col = [
+              hero ? ink : hinge ? "#4B4239" : "#887E6E",
+              hero ? "#E6DCC7" : "#C7B99D",
+              body,
+              white,
+            ][pass];
+            const offset = [0, 0, -0.105, -0.28][pass] * width;
+            add(depth + [-0.75, -0.12, 0, 0.05][pass], 1, () => {
+              for (let j = 1; j < path.length; j++)
+                line(
+                  path[j - 1],
+                  path[j],
+                  [
+                    width + 4 + 0.25 * Math.sin(i + j),
+                    width,
+                    width * 0.78,
+                    1.2,
+                  ][pass],
+                  col,
+                  offset * 0.6,
+                  offset,
+                );
+            });
+          }
+        }
+      }
+      for (const part of ["nlobe", "clobe"])
+        for (const path of data[part])
+          ribbon(path.map((p, i) => thermal(p, clamp(1 - Math.min(i, path.length - 1 - i) / 5))), part);
+      ribbon(data.hinge.map(project), "hinge");
+      ribbon(loop, "ploop");
+      const head = new Set(data.headIndices);
+      function bond(p, q, col, order, alpha) {
+        const dx = q.x - p.x,
+          dy = q.y - p.y,
+          len = Math.hypot(dx, dy) || 1;
+        const width = clamp(scale * 0.25, 2.6, 6) * (order === 2 ? 0.55 : 1);
+        add(Math.min((p.z + q.z) / 2, p.z + 0.45, q.z + 0.45), alpha, () => {
+          for (const sign of order === 2 ? [-1, 1] : [0]) {
+            const x = ((sign * dy) / len) * (width + 0.45),
+              y = ((-sign * dx) / len) * (width + 0.45);
+            line(p, q, width + 3.2, ink, x, y);
+            c.fillStyle = col;
+            c.beginPath();
+            for (const [point, k] of [
+              [p, -0.55],
+              [q, -0.38],
+              [q, 0.38],
+              [p, 0.55],
+            ]) {
+              c.lineTo(
+                point.x + x + (k * width * dy) / len,
+                point.y + y - (k * width * dx) / len,
+              );
+            }
+            c.closePath();
+            c.fill();
+            line(p, q, 0.85, white, x - width * 0.16, y - width * 0.21);
+          }
+        });
+      }
+      function atom(p, el, col, alpha) {
+        const r = clamp(
+          p.k * (el === "C" ? 0.265 : 0.4),
+          el === "C" ? 3 : 6,
+          el === "C" ? 8 : 11,
+        );
+        add(p.z + 0.58, alpha, () => {
+          disk(p.x, p.y, r + 1.9, ink);
+          cel(p, r, col, "#17131050");
+          if (el === "C") {
+            disk(p.x - r * 0.39, p.y - r * 0.45, r * 0.16, white);
+          } else {
+            c.fillStyle = white;
+            c.font = "bold " + clamp(r * 1.32, 8, 11) + "px sans-serif";
+            c.textAlign = "center";
+            c.textBaseline = "middle";
+            c.globalAlpha = 1;
+            c.fillText(el, p.x, p.y + 0.6);
+          }
+        });
+      }
+      for (const [i, j, n] of data.bonds) {
+        const fixed = head.has(i) && head.has(j);
+        bond(
+          nodes[i],
+          nodes[j],
+          fixed ? "#6A645E" : active,
+          n,
+          focus(fixed ? 0 : 1),
+        );
+      }
+      nodes.forEach((p, i) => {
+        const el = data.elements[i];
+        atom(
+          p,
+          el,
+          { N: blue, O: red, F: "#3B7D6B" }[el] ||
+            (head.has(i) ? "#5C5650" : active),
+          focus(head.has(i) ? 0 : 1),
+        );
+      });
+      data.hbonds.forEach(([i, coord], j) => {
+        const p = project(coord),
+          q = nodes[i];
+        bond(anchors[j * 2], p, "#827567", 1, focus(0));
+        atom(p, j ? "N" : "O", j ? blue : red, focus(0));
+        if (live) add(p.z + 0.59, focus(0), () => {
+          c.save();
+          const pulse = 0.5 + 0.5 * Math.sin(clock * 1.7);
+          c.globalAlpha *= (target === 0 ? 0.42 : 0.26) * (0.65 + 0.35 * pulse);
+          c.strokeStyle = blue;
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.arc(p.x, p.y, clamp(p.k * 0.4, 6, 11) + 4 + pulse * 2, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        });
+        add((p.z + q.z) / 2 - 0.2, focus(0), () => {
+          c.save();
+          c.setLineDash([4, 5]);
+          c.lineDashOffset = -clock * 12;
+          line(p, q, 2.2, blue);
+          c.restore();
+        });
+      });
+      queue
+        .sort((p, q) => p.z - q.z)
+        .forEach(({ alpha, draw }) => {
+          c.globalAlpha = alpha;
+          draw();
+        });
+      c.globalAlpha = 0.45 * focus(2);
+      for (const [i, j] of data.atp.bonds) line(ghost[i], ghost[j], 5, paper);
+      for (const [i, j] of data.atp.bonds) line(ghost[i], ghost[j], 1.7, ink);
+      c.setLineDash([3, 2]);
+      ghost.slice(-3).forEach((p) => {
+        disk(p.x, p.y, p.k * 0.36, paper);
+        c.strokeStyle = ink;
+        c.lineWidth = 1.6;
+        c.stroke();
+      });
+      c.setLineDash([]);
+      const atp = ghost[10];
+      const showATP = target !== 0 && target !== 1;
+      c.globalAlpha = 1;
+      if (showATP) line(
+        { x: atp.x - 2 * scale, y: atp.y + 1.48 * scale },
+        { x: atp.x + 2.35 * scale, y: atp.y - 1.48 * scale },
+        4,
+        red,
+      );
+      const hit = project(data.clashPoint);
+      if (morph > 0.45) {
+        c.globalAlpha = focus(1) * clamp((morph - 0.45) / 0.4);
+        c.save();
+        c.translate(hit.x, hit.y);
+        const burst = 1 + 0.04 * (1 - Math.cos(2 * Math.PI * cycle / 1.8));
+        c.scale(burst, burst);
+        c.lineDashOffset = -clock * 5;
+        for (let i = 0; i < 12; i++) {
+          c.rotate(Math.PI / 6);
+          const r = scale * (i % 2 ? 1.58 : 2.24);
+          c.beginPath();
+          c.moveTo(-2.8, scale * 0.95);
+          c.lineTo(0, r);
+          c.lineTo(2.8, scale * 0.96);
+          c.fillStyle = red;
+          c.fill();
+        }
+        c.setLineDash([6, 4]);
+        c.strokeStyle = red;
+        c.lineWidth = 1.4;
+        for (let i = 0; i < 3; i++) {
+          c.beginPath();
+          c.arc(0, 0, scale * (1.12 + 0.25 * i), -2.9, -0.25);
+          c.stroke();
+        }
+        c.restore();
+      }
+      c.globalAlpha = 1;
+      // Reserve UI and atom bounds before packing projected annotations.
+      const boxes = [
+        [0, 0, w, 32],
+        [0, h - 48, 226, h],
+      ];
+      for (const p of [...nodes, anchors[1], anchors[3]])
+        boxes.push([p.x - 7, p.y - 7, p.x + 7, p.y + 7]);
+      // Keep click targets stationary and avoid re-packing text on every breath.
+      const layout = [w, h, ...camera, morph, target, live].join("/");
+      function place(key, p, width, height, dx, dy, other = null) {
+        const prior = placements.get(key);
+        if (prior?.layout === layout && Math.hypot(prior.p.x - p.x, prior.p.y - p.y) < 10) {
+          const tx = typeof key === "string" ? p.x - prior.p.x : 0;
+          const ty = typeof key === "string" ? p.y - prior.p.y : 0;
+          boxes.push(prior.box.map((v, i) => v + (i % 2 ? ty : tx)));
+          return { x: prior.x + tx, y: prior.y + ty };
+        }
+        let best = Infinity,
+          winner;
+        const ox = clamp(p.x + dx, width / 2 + 10, w - width / 2 - 10),
+          oy = clamp(p.y + dy, height / 2 + 4, h - height / 2 - 4);
+        for (let r = 0; r < Math.max(w, h); r += 5) {
+          for (let i = 0; i < (r ? 24 : 1); i++) {
+            const x = ox + r * Math.cos((i * Math.PI) / 12),
+              y = oy + r * Math.sin((i * Math.PI) / 12);
+            const l = x - width / 2,
+              t = y - height / 2,
+              right = l + width,
+              bottom = t + height;
+            if (l < 10 || right > w - 10 || t < 2 || bottom > h - 2) continue;
+            // Keep each numbered CIP label on its own side of the projected C3–C4 bisector.
+            const misplaced = other &&
+              Math.hypot(x - p.x, y - p.y) > Math.hypot(x - other.x, y - other.y);
+            const score = boxes.reduce(
+              (n, [a, b, c, d]) =>
+                n + (l < c && right > a && t < d && bottom > b ? 1 : 0),
+              misplaced ? 1 : 0,
+            );
+            if (score < best) {
+              best = score;
+              winner = { x, y, box: [l, t, right, bottom] };
+            }
+            if (!best) break;
+          }
+          if (!best) break;
+        }
+        placements.set(key, { ...winner, layout, p });
+        boxes.push(winner.box);
+        return winner;
+      }
+      function label(text, p, dx, dy, col = ink, cip = false, badge = false) {
+        c.font = cip
+          ? "bold italic " + (small ? 14 : 17) + "px Georgia"
+          : "bold " + font(small ? 10 : 12);
+        const width = c.measureText(text).width + 10;
+        const other = cip ? nodes[p === nodes[data.c3Idx] ? data.c4Idx : data.c3Idx] : null;
+        const q = place(text, p, width, 20, dx, dy, other);
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        if (
+          Math.hypot(q.x - p.x, q.y - p.y) > (cip ? 18 : 32) &&
+          p.x > 0 &&
+          p.x < w &&
+          p.y > 0 &&
+          p.y < h
+        ) {
+          // Leave the glyphs on the hinge atoms and the impact center clear.
+          const gap = Math.min(13, 0.45 * scale + 2) / Math.hypot(q.x-p.x, q.y-p.y);
+          const start = { x: mix(p.x,q.x,gap), y: mix(p.y,q.y,gap) };
+          line(start, q, 2.6, paper);
+          line(start, q, 1, col);
+        }
+        if (badge) {
+          c.fillStyle = red;
+          c.beginPath();
+          c.roundRect(q.x - width / 2, q.y - 10, width, 20, 5);
+          c.fill();
+        } else {
+          c.strokeStyle = paper;
+          c.lineWidth = 6;
+          c.strokeText(text, q.x, q.y);
+        }
+        c.fillStyle = badge ? white : col;
+        c.fillText(text, q.x, q.y);
+      }
+      // C3 (ethyl) and C4 (heteroaryl), in the order verified by jak.py.
+      const mirror = morph > 0.5;
+      c.globalAlpha = clamp(Math.abs(morph - 0.5) / 0.12);
+      label(mirror ? "3R" : "3S", nodes[data.c3Idx], mirror ? 18 : -13, mirror ? 0 : 14, active, true);
+      label(mirror ? "4S" : "4R", nodes[data.c4Idx], -10, mirror ? 18 : -17, active, true);
+      c.globalAlpha = 1;
+      const pinTargets = [
+        [anchors[1], -40, -38],
+        [nodes[4], 12, small ? 47 : 65],
+        [atp, 19, -48],
+      ];
+      pins.forEach((pin, i) => {
+        const [p, x, y] = pinTargets[i],
+          q = place(pin, p, Math.max(44, w * 0.12), Math.max(44, h * 0.12), x, y);
+        pin.style.transform =
+          "translate(" + q.x + "px," + q.y + "px) translate(-50%,-50%)";
+      });
+      if (morph > 0.45) label(labels.clash, hit, 60, -54, red, false, true);
+      if (showATP) label(labels.atpBlocked, atp, 4, small ? 40 : 48, red);
+      label("Glu957", anchors[1], -42, 17);
+      label("Leu959", anchors[3], -40, -14);
+      label(labels.ploop, loop[10], -32, -35);
+      label(labels.nLobe, project([-6, 7, 2]), -10, -8);
+      label(labels.cLobe, project([-5, -6, -2]), 0, 6);
+      return live;
+    }, pocketObserver);
+    reduced.addEventListener("change", snap);
+    snap();
+    return {
+      mirror(value) {
+        swap = { from: morph, end: +value, start: performance.now() };
+        snap();
+      },
+      focus(i) {
+        if (
+          target === i &&
+          (flight || camera.every((x, k) => x === presets[i + 1][k]))
+        )
+          return;
+        stop();
+        takeControl();
+        camera[0] -= 360 * Math.round((camera[0] - presets[i + 1][0]) / 360);
+        target = i;
+        flight = {
+          from: camera.slice(),
+          end: presets[i + 1],
+          start: performance.now(),
+        };
+        snap();
+      },
+    };
+  }
+
+  return { schedule, jak3d, wall, molecule, scaling };
 })();

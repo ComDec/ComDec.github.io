@@ -3008,27 +3008,44 @@ main figure > figcaption {
 .jak-head { grid-column:1/-1; }
 .jak-head h3 { margin:var(--space-2xs) 0 var(--space-sm); font-size:28px; }
 .jak-head p { margin:0; font:17px/1.58 var(--font-body); }
-.jak-stage { position:relative; }
-.lobes path { stroke:var(--color-ink); stroke-width:1.6; fill:var(--pocket); }
-.lobes path.shade { stroke:var(--pocket-deep); stroke-width:7; fill:none; }
-.loop { fill:var(--color-paper); stroke:var(--color-ink); stroke-width:1.5; }
-.molecule { fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8; }
-.molecule text { fill:currentColor; stroke:var(--vellum); paint-order:stroke; stroke-width:5.5px; stroke-linejoin:round; font-size:15px; }
-.molecule .cip { font:italic 15px var(--font-display); }
-.core { color:var(--color-model); transform-origin:214px 138px; }
-.mirror-state .core { color:var(--color-accent); }
-.region,.loop,.core { transition:opacity 200ms,transform 480ms var(--unfold),color 480ms; }
-.region.dim { opacity:.45; }
-.atp { opacity:.35; }
-.jak-badge,.clash { opacity:0; transition:opacity 200ms; }
-.jak-badge {
-  position:absolute; top:-8px; right:0; border:1px solid; border-radius:999px;
-  color:var(--color-accent); background:var(--vellum); font:11px var(--font-ui); padding:var(--space-2xs) var(--space-xs);
+.jak-stage { position:relative; height:360px; isolation:isolate; }
+.jak-stage canvas { width:100%; height:100%; display:block; touch-action:pan-y; cursor:grab; border-radius:12px; }
+.jak-stage canvas:active { cursor:grabbing; }
+.jak-tools,.jak-badge,.jak-pdb {
+  position:absolute; border:1px solid var(--hair); border-radius:999px;
+  background:var(--vellum); font:11px var(--font-ui);
 }
-.mirror-state :is(.jak-badge,.clash) { opacity:1; transition-delay:240ms; }
-.mirror-state .loop { transform:translateY(-3px); }
+.jak-tools {
+  bottom:6px; left:6px; display:flex; padding:1px;
+  background:var(--toolbar-paper); backdrop-filter:blur(8px);
+}
+.jak-tools button {
+  position:relative; padding:0 var(--space-xs); min-width:36px; min-height:30px;
+  border:0; border-radius:999px; background:transparent;
+}
+.jak-tools button + button::before {
+  content:""; position:absolute; left:0; top:24%; bottom:24%; border-left:1px solid var(--hair);
+}
+.jak-tools button:nth-child(-n+2) { font-size:18px; }
+.jak-tools button:enabled:hover { background:var(--pocket); }
+.jak-tools button:enabled:active,.jak-tools button[aria-pressed=true]:enabled {
+  color:var(--color-paper); background:var(--color-model);
+}
+.jak-tools button:disabled { color:var(--color-ink-2); cursor:not-allowed; }
+.jak-badge,.jak-pdb { top:6px; padding:var(--space-2xs) var(--space-xs); pointer-events:none; }
+.jak-pdb { left:6px; }
+.jak-badge { right:6px; color:var(--color-accent); opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .jak-badge { transition:opacity 200ms; }
+}
+.mirror-state .jak-badge { opacity:1; }
+@media(max-width:600px) {
+  .jak-stage { height:290px; }
+  .jak-tools button { min-width:38px; min-height:28px; }
+  .jak-badge,.jak-pdb { font-size:10px; padding:var(--space-2xs); }
+}
 .jak-stage .hotspot {
-  position:absolute; transform:translate(-50%,-50%); background:var(--color-paper);
+  position:absolute; left:0; top:0; transform:translate(-50%,-50%); background:var(--color-paper);
   border-radius:50%; border:1.5px solid var(--color-ink); width:24px; height:24px;
   padding:0; text-align:center; font:13px var(--font-mono);
 }
@@ -3038,7 +3055,7 @@ main figure > figcaption {
   background:var(--segment-track); padding:var(--inset-3); border-radius:10px;
 }
 #jak [role=radio] { border:0; border-radius:7px; }
-#jak [role=radio]:last-child[aria-checked=true] { background:var(--color-dark); }
+#jak [role=radio]:last-child[aria-checked=true] { background:var(--color-accent); }
 .jak-sites { display:flex; gap:var(--space-xs); align-items:center; margin:var(--space-md) 0; }
 .jak-side button { border:1px solid var(--hair); min-height:44px; padding:var(--space-2xs); font-size:13px; text-align:center; border-radius:10px; }
 .jak-sites button { min-width:44px; border-radius:50%; }
@@ -3134,7 +3151,7 @@ main figure > figcaption {
   #firewall button { font-size:13px; padding-inline:0; }
   .jak-side [role=radio] { font-size:12px; line-height:1.35; }
   .jak-side [role=radio] span { display:block; white-space:nowrap; }
-  .jak-stage .jak-badge { top:-16px; }
+
 }
 
 .jak-side [role=radio] { padding-block:var(--space-xs); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.32; }

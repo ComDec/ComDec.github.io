@@ -627,38 +627,13 @@ function rectBar() {
 
 (() => {
   const c = drugCopy, labels = c.jakSvg, sites = c.jakHotspots;
-  const anchors = [[78,195],[244,231],[560,140]];
-  const ligand = D.jak;
-  const drawing = `
-    <g class="lobes">
-      <path d="M583 60 Q525 12 435 20 T286 17 C179 9 69 25 42 75 Q6 143 45 210 C99 278 194 254 306 264 S521 278 597 220 Q577 187 478 199 C340 199 243 229 162 203 Q85 193 92 139 Q90 84 159 83 C304 86 435 34 554 88Z"/>
-      <path class="shade" d="M511 195 Q445 191 338 204 M96 111 Q69 171 136 194 M151 79 Q223 76 249 72"/>
-      ${txt(135,51,labels.nLobe,16)+txt(160,239,labels.cLobe,16)}
-    </g>
-    <g id="jak-hinge-grp" class="region">
-      ${txt(68,90,labels.hinge,13)+txt(55,124,"Glu957",13)+txt(55,170,"Leu959",13)}
-      ${map(ligand.hinge,([x,y],i)=>line(84,i?165:120,96,i?165:120,black,2)+
-        line(96,i?165:120,i ? x-10 : x-14,y,blue,1.8,'stroke-dasharray="4 4"'))}
-      <g class="molecule">${ligand.head}</g>
-    </g>
-    <g id="jak-core-grp" class="region">
-      <path class="loop" d="M245 39 C273 58 273 95 305 88 S316 57 353 38 L344 30 C305 52 318 76 300 76 S284 47 251 30Z"/>
-      ${txt(383,43,labels.ploop,15)}
-      ${line(244,231,251,187,ink,1,'opacity=".65"')}
-      <g class="molecule core">${ligand.core}</g>
-      <g class="clash">${map([9,15,21],r=>path(`M${300-r} 90 q${r} ${2*r} ${2*r} 0`,dark,2,'stroke-dasharray="3 3"'))}
-        ${txt(211,52,labels.clash,13,"middle",dark)}</g>
-    </g>
-    <g id="jak-atp-grp" class="region">
-      <g class="atp">${path("M466 128l13 -8 14 8v16l-14 8 -13 -8Z M493 128l16 -4 8 13 -10 13 -14 -6 M517 137h12",ink,2)}
-      ${map([535,549,563],x=>dot(x,137,6,paper,ink))}</g>
-      ${path("M476 158L547 107",dark,2)+txt(514,182,labels.atpBlocked,15)}
-    </g>`;
   const details = [...sites,{title:sites[1].mirrorTitle,body:sites[1].mirrorBody}];
   put("jak",`<div class="jak-head"><small>${c.jakEyebrow}</small><h3>${c.jakTitle}</h3><p>${c.jakIntro}</p></div>
-    <div class="jak-stage">${svg(labels.aria,620,280,drawing)}
+    <div class="jak-stage"><canvas tabindex="0" role="img" aria-label="${labels.aria}"></canvas>
+      <span class="jak-pdb">${labels.pdbTag}</span>
+      <div class="jak-tools"><button aria-label="${verifyCopy.zoomOut}">−</button><button aria-label="${verifyCopy.zoomIn}">+</button><button>${verifyCopy.resetView}</button><button>${verifyCopy.orbit}</button></div>
       <span class="jak-badge">${c.jakModeledBadge}</span>
-      ${map(sites,(site,i)=>`<button class="hotspot" style="left:${100*anchors[i][0]/620}%;top:${100*anchors[i][1]/280}%">${site.num}</button>`)}
+      ${map(sites,(site,i)=>`<button class="hotspot">${site.num}</button>`)}
     </div>
     <div class="jak-side">
       <div role="radiogroup" aria-label="${c.jakToggleAria}">${map([c.jakToggleA,c.jakToggleB],label=>{
@@ -669,13 +644,13 @@ function rectBar() {
       <div class="jak-stack"><div class="jak-detail" id="jak-detail" aria-live="polite"></div>
         ${map(details,d=>`<div aria-hidden="true"><b>${d.title}</b><br>${d.body}</div>`)}</div>
     </div>`);
-  const root = $("#jak"), core = root.querySelector(".core");
+  const root = $("#jak"), viewer = Viewers.jak3d($(".jak-stage"), { labels, reset:()=>{viewer.focus(-1);select(1,false)} });
   const radios = [...root.querySelectorAll('[role="radio"]')];
   const buttons = [...root.querySelectorAll(".hotspot,.jak-sites button")];
-  let mirror = false, chosen = -1, swap;
-  function select(i) {
+  let mirror = false, chosen = 1;
+  function select(i, move=true) {
     chosen = i;
-    root.querySelectorAll(".region").forEach((g,j)=>g.classList.toggle("dim",i>=0 && i!==j));
+    if (move) viewer.focus(i);
     buttons.forEach((b,j)=>{
       b.setAttribute("aria-controls","jak-detail");
       b.setAttribute("aria-expanded",i===j%3);
@@ -693,28 +668,13 @@ function rectBar() {
     mirror = !!i;
     root.classList.toggle("mirror-state",mirror);
     $(".jak-badge").setAttribute("aria-hidden",!mirror);
-    if (changed) {
-      clearTimeout(swap);
-      const render = () => core.innerHTML = mirror ? ligand.mirror : ligand.core;
-      core.getAnimations().forEach(a=>a.cancel());
-      if (reduced.matches) render();
-      else {
-        core.animate([{transform:"scaleY(1)"},{transform:"scaleY(0)"},{transform:"scaleY(1)"}],
-          {duration:480,easing:"ease-in-out"});
-        swap = setTimeout(render,240);
-      }
-    }
-    select(changed ? 1 : chosen);
+    viewer.mirror(mirror);
+    if (changed && chosen!==1) viewer.focus(-1);
+    select(changed?1:chosen,false);
   }
-  reduced.addEventListener("change",()=>{
-    if (!reduced.matches) return;
-    clearTimeout(swap);
-    core.getAnimations().forEach(a=>a.cancel());
-    core.innerHTML = mirror?ligand.mirror:ligand.core;
-  });
   buttons.forEach((b,i)=>{
     b.onfocus = b.onclick = () => select(i%3);
-    b.onpointerenter = e => { if(e.pointerType==="mouse") select(i%3); };
+    if (!b.matches(".hotspot")) b.onpointerenter = e => { if(e.pointerType==="mouse") select(i%3); };
   });
   radios.forEach((b,i)=>{
     b.onclick = () => change(i);
@@ -730,7 +690,6 @@ function rectBar() {
     if (e.key === "Escape" && chosen >= 0 && (root.matches(":hover") || root.contains(e.target))) select(-1);
   });
   change(0);
-  select(1);
 })();
 
 // Keep headings and captions outside horizontal chart viewports.
