@@ -1060,10 +1060,11 @@ const Viewers = (() => {
       mix = (a, b, t) => a + (b - a) * t;
     const blend = (a, b, t) =>
       "rgb(" + a.map((x, i) => Math.round(mix(x, b[i], t))).join(",") + ")";
+    const pocket = document.createElement("canvas");
     const placements = new Map();
     const presets = [
-      [0, 0, 1, 1],
-      [-10, 4, 1.4, -3.8],
+      [0, 0, 1, 1.8],
+      [-10, 4, 1.24, -3.2],
       [14, -5, 1.26, 2],
       [-14, 12, 1.12, 5],
     ];
@@ -1204,9 +1205,11 @@ const Viewers = (() => {
       const rad = Math.PI / 180,
         a = yaw * rad + yawOffset,
         b = (pitch - 74) * rad + pitchOffset,
-        scale = Math.min(w / 28, h / 16) * zoom;
+        // Leave vertical clearance as the long axis turns into view.
+        span = 21 + 6 * Math.abs(Math.sin(yaw * rad)) + 10 * Math.abs(Math.sin(pitch * rad)),
+        scale = Math.min(w / 31, h / span) * zoom;
       const cx = w / 2 - pan * scale,
-        cy = h * (small ? 0.47 : 0.52);
+        cy = h * 0.49;
       function project([x, y, z]) {
         const X = x * Math.cos(a) + z * Math.sin(a),
           Z = z * Math.cos(a) - x * Math.sin(a);
@@ -1247,10 +1250,10 @@ const Viewers = (() => {
         c.stroke();
       }
       c.save();
-      c.translate(w * 0.48, h * 0.88);
+      c.translate(cx - scale, cy + 8.3 * scale);
       c.scale(1, 0.1);
       c.filter = "blur(7px)";
-      disk(0, 0, w * 0.35, "#5C483D36");
+      disk(0, 0, scale * 7.5, "#5C483D36");
       c.restore();
       // Offset terminator follows the fixed upper-left studio light.
       function cel({ x, y }, r, base, shade, hatch = false) {
@@ -1278,39 +1281,72 @@ const Viewers = (() => {
           }
         c.restore();
       }
-      const palette = {
-        nlobe: ["#EFE8DA", "#D9CCB5"],
-        clobe: ["#E8DFCE", "#CEBFA4"],
-        hinge: ["#E3D9C6", "#CEBFA4"],
-      };
       function thermal([x, y, z], weight = 1) {
         const phase = clock * 1.65 + x * 0.28 + z * 0.17;
         const dy = live ? 0.045 * (1 - morph) * weight * Math.sin(phase) : 0;
         return project([x, y + dy, z]);
       }
-      const beads = data.beads
-        .map(({ p, r, part }) => ({ ...thermal(p), r, part }))
-        .sort((p, q) => p.z - q.z);
-      for (const layer of [
-        beads.filter((p) => p.z < -3),
-        beads.filter((p) => p.z >= -3),
-      ]) {
-        for (const outline of [true, false])
-          for (const p of layer) {
-            c.globalAlpha = focus(p.part === "hinge" ? 0 : 1);
-            if (outline)
-              disk(p.x, p.y, p.r * p.k + 2.3, p.z < -3 ? "#756B5D" : ink);
-            else
-              cel(p, p.r * p.k, ...palette[p.part], p.z < -0.5 || p.r > 2.05);
-          }
+      // One opaque cutaway, composited once even during a focus flight.
+      if (pocket.width !== canvas.width || pocket.height !== canvas.height) {
+        pocket.width = canvas.width;
+        pocket.height = canvas.height;
       }
+      const g = pocket.getContext("2d");
+      g.setTransform(c.getTransform());
+      g.clearRect(0, 0, w, h);
+      const shell = new Path2D();
+      const wall = data.beads.map(({p, r}) => {
+        const q = thermal(p);
+        return {...q, r: r * q.k};
+      });
+      // Bridge adjacent cross sections with clockwise subpaths so folds
+      // in projection never punch holes in the nonzero winding mask.
+      function bridge(p, q) {
+        const angle = Math.atan2(q.y - p.y, q.x - p.x);
+        const x = -Math.sin(angle), y = Math.cos(angle);
+        shell.moveTo(p.x - x*p.r, p.y - y*p.r);
+        shell.lineTo(q.x - x*q.r, q.y - y*q.r);
+        shell.lineTo(q.x + x*q.r, q.y + y*q.r);
+        shell.lineTo(p.x + x*p.r, p.y + y*p.r);
+        shell.closePath();
+      }
+      const row = wall.length / 2;
+      wall.forEach((p, i) => {
+        shell.moveTo(p.x + p.r, p.y);
+        shell.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        if (i % row) bridge(wall[i-1], p);
+        if (i >= row) bridge(wall[i-row], p);
+      });
+      g.lineJoin = "round";
+      g.lineWidth = small ? 2.6 : 3.6;
+      g.strokeStyle = "#827362";
+      g.stroke(shell);
+      g.fillStyle = "#D7C7AD";
+      g.fill(shell);
+      g.save();
+      g.clip(shell);
+      g.strokeStyle = "#84694B55";
+      g.lineWidth = 0.8;
+      g.beginPath();
+      for (let x = 0; x < w + h; x += 6) {
+        g.moveTo(x, 0);
+        g.lineTo(x - h * 0.64, h);
+      }
+      g.stroke();
+      g.translate(-scale * 0.42, -scale * 0.67);
+      g.fillStyle = "#F9F4E8";
+      g.fill(shell);
+      g.restore();
+      c.globalAlpha = target < 0 ? 1 : 0.42;
+      c.drawImage(pocket, 0, 0, w, h);
+      c.globalAlpha = 1;
       const queue = [];
       function add(z, alpha, draw) {
         queue.push({ z, alpha, draw });
       }
       const breath = 0.14 * (1 - morph) * Math.sin(2 * Math.PI * clock / 4.2);
-      // B atom 26 (F) approaches residue 883 at spline sample 12.
-      const clash = data.ploop[12].map((v, i) => v - data.B[26][i]);
+      // B atom 26 (F) approaches residue 883 on the trimmed spline.
+      const clash = data.ploop[data.clashSample].map((v, i) => v - data.B[26][i]);
       const cycle = clock % 1.8;
       const flutter = 0.085 * morph * Math.exp(-2.5 * cycle) *
         Math.sin(10 * Math.PI * cycle) / Math.hypot(...clash);
@@ -1318,7 +1354,7 @@ const Viewers = (() => {
         const weight = clamp(
           Math.min(i - data.apex[0] + 4, data.apex.at(-1) + 4 - i) / 4,
         );
-        const kick = flutter * Math.exp(-0.25 * (i - 12) ** 2);
+        const kick = flutter * Math.exp(-0.25 * (i - data.clashSample) ** 2);
         return project([
           x + kick * clash[0],
           y + weight * (0.85 * clamp((morph - 0.55) / 0.45) + breath) + kick * clash[1],
@@ -1328,19 +1364,12 @@ const Viewers = (() => {
       function ribbon(points, part) {
         const hero = part === "ploop",
           hinge = part === "hinge";
-        const base = hero
-          ? "#FAF6EC"
-          : hinge
-            ? "#EDE3D0"
-            : part === "nlobe"
-              ? "#E7DEC9"
-              : "#DFD4BE";
+        const base = hero ? "#FAF6EC" : "#EDE3D0";
+        const width = scale * (hero ? 0.72 : 0.62);
         // Muted ribbons form a continuous background behind the focus.
         // Stroke the entire path once per pass so no internal caps remain.
         if (focus(hinge ? 0 : 1) < 1) {
-          const width = scale * (hero ? 0.94 : hinge ? 0.82 : 0.65);
-          const fill = hero ? "#F7F3E9" : hinge ? "#F1EBDD"
-            : part === "nlobe" ? "#EFE8DA" : "#EBE4D5";
+          const fill = hero ? "#F7F3E9" : "#F1EBDD";
           add(-30, 1, () => {
             c.beginPath();
             for (const p of points) c.lineTo(p.x, p.y);
@@ -1369,15 +1398,14 @@ const Viewers = (() => {
               ),
             );
           const depth = recessed ? -12 + z * 0.2 : z;
-          const width = scale * (hero ? 0.94 : hinge ? 0.82 : 0.65);
 
           const body =
-            hero && i >= 8 && i <= 16
+            hero && i <= data.clashSample && i + 4 >= data.clashSample
               ? blend([250, 246, 236], [244, 221, 211], morph)
               : base;
           for (let pass = 0; pass < 4; pass++) {
             const col = [
-              hero ? ink : hinge ? "#4B4239" : "#887E6E",
+              hero ? ink : "#4B4239",
               hero ? "#E6DCC7" : "#C7B99D",
               body,
               white,
@@ -1402,9 +1430,30 @@ const Viewers = (() => {
           }
         }
       }
-      for (const part of ["nlobe", "clobe"])
-        for (const path of data[part])
-          ribbon(path.map((p, i) => thermal(p, clamp(1 - Math.min(i, path.length - 1 - i) / 5))), part);
+      // Two fine brush strokes with pointed ends, behind the ligand.
+      for (const part of ["nlobe", "clobe"]) {
+        // Use the six projected C-alpha positions as Bezier controls.
+        const controls = data[part][0].filter((_, i) => i % 2 === 0).map(p => thermal(p));
+        const points = Array.from({length: 33}, (_, i) => {
+          const curve = controls.slice();
+          for (let n = curve.length - 1; n; n--)
+            for (let j = 0; j < n; j++)
+              curve[j] = {
+                x: mix(curve[j].x, curve[j+1].x, i / 32),
+                y: mix(curve[j].y, curve[j+1].y, i / 32),
+              };
+          return curve[0];
+        });
+        for (const outline of [true, false]) {
+          for (let i = 1; i < points.length; i++) {
+            const t = Math.sin(Math.PI * (i - 0.5) / (points.length - 1));
+            c.globalAlpha = t * focus(1);
+            line(points[i-1], points[i], t * (scale * 0.22 + (outline ? 2 : 0)),
+              outline ? "#A6947D" : "#F6EEDD");
+          }
+        }
+      }
+      c.globalAlpha = 1;
       ribbon(data.hinge.map(project), "hinge");
       ribbon(loop, "ploop");
       const head = new Set(data.headIndices);
@@ -1439,7 +1488,7 @@ const Viewers = (() => {
       }
       function atom(p, el, col, alpha) {
         const r = clamp(
-          p.k * (el === "C" ? 0.265 : 0.4),
+          p.k * (el === "C" ? 0.285 : 0.43),
           el === "C" ? 3 : 6,
           el === "C" ? 8 : 11,
         );
@@ -1562,7 +1611,7 @@ const Viewers = (() => {
         [0, 0, w, 32],
         [0, h - 48, 226, h],
       ];
-      for (const p of [...nodes, anchors[1], anchors[3]])
+      for (const p of [...nodes, anchors[1], anchors[3], ...loop, ...ghost])
         boxes.push([p.x - 7, p.y - 7, p.x + 7, p.y + 7]);
       // Keep click targets stationary and avoid re-packing text on every breath.
       const layout = [w, h, ...camera, morph, target, live].join("/");
@@ -1663,9 +1712,9 @@ const Viewers = (() => {
       if (showATP) label(labels.atpBlocked, atp, 4, small ? 40 : 48, red);
       label("Glu957", anchors[1], -42, 17);
       label("Leu959", anchors[3], -40, -14);
-      label(labels.ploop, loop[10], -32, -35);
+      label(labels.ploop, loop[data.apex[0]], -12, small ? -36 : -53);
       label(labels.nLobe, project([-6, 7, 2]), -10, -8);
-      label(labels.cLobe, project([-5, -6, -2]), 0, 6);
+      label(labels.cLobe, project([-5, -6, -2]), 9, 11);
       return live;
     }, pocketObserver);
     reduced.addEventListener("change", snap);
