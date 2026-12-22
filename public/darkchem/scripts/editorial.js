@@ -422,7 +422,9 @@ function rectBar() {
   );
 }
 (() => {
-  const matrix = $(".triage-matrix");
+  const matrix = $(".triage-matrix"), scheme = $("#drug .scheme");
+  scheme.querySelector("div:nth-child(2) svg").insertAdjacentHTML("beforeend",
+    dot(5,15,3,blue,"none",'class="catalysis"'));
   const rows = [...matrix.tBodies[0].rows];
   const charts = [...document.querySelectorAll("#calibration-overview, .energy-entry")];
   const entries = [...rows, ...charts.slice(1)];
@@ -452,7 +454,8 @@ function rectBar() {
     for (const event of events) {
       if (event.intersectionRatio < 0.28) continue;
       observer.unobserve(event.target);
-      if (event.target === matrix) cascade();
+      if (event.target === scheme) scheme.classList.add("drawn");
+      else if (event.target === matrix) cascade();
       else score(event.target);
     }
   }, { threshold: 0.28, rootMargin: "0px 0px -8% 0px" });
@@ -461,6 +464,7 @@ function rectBar() {
     clearTimeout(timer);
     observer.disconnect();
     locked = blind;
+    if (replay) scheme.classList.remove("drawn");
     toggle.textContent = blind ? drugCopy.showAll : drugCopy.resetAll;
     toggle.setAttribute("aria-pressed", String(blind));
     if (blind || (replay && !motion.matches)) {
@@ -475,6 +479,8 @@ function rectBar() {
       [...rows, ...charts].forEach(score);
       $(".scorecard").classList.add("ready");
     }
+    if (replay) void scheme.offsetWidth;
+    scheme.classList.add("drawn");
   }
   toggle.onclick = () => setMode(!locked);
   $("#replay").onclick = () => setMode(false, true);
@@ -483,7 +489,7 @@ function rectBar() {
   };
   count();
   if (motion.matches) setMode(false);
-  else [matrix, ...charts].forEach(el => observer.observe(el));
+  else [scheme, matrix, ...charts].forEach(el => observer.observe(el));
 })();
 
 (() => {
@@ -619,4 +625,140 @@ function rectBar() {
     }
   });
   addEventListener("scroll", unpin, { passive: true });
+})();
+
+(() => {
+  const c = drugCopy, labels = c.jakSvg, sites = c.jakHotspots;
+  const anchors = [[78,195],[244,231],[560,140]];
+  const ligand = D.jak;
+  const drawing = `
+    <g class="lobes">
+      <path d="M583 60 Q525 12 435 20 T286 17 C179 9 69 25 42 75 Q6 143 45 210 C99 278 194 254 306 264 S521 278 597 220 Q577 187 478 199 C340 199 243 229 162 203 Q85 193 92 139 Q90 84 159 83 C304 86 435 34 554 88Z"/>
+      <path class="shade" d="M511 195 Q445 191 338 204 M96 111 Q69 171 136 194 M151 79 Q223 76 249 72"/>
+      ${txt(135,51,labels.nLobe,16)+txt(160,239,labels.cLobe,16)}
+    </g>
+    <g id="jak-hinge-grp" class="region">
+      ${txt(68,90,labels.hinge,13)+txt(55,124,"Glu957",13)+txt(55,170,"Leu959",13)}
+      ${map(ligand.hinge,([x,y],i)=>line(84,i?165:120,96,i?165:120,black,2)+
+        line(96,i?165:120,i ? x-10 : x-14,y,blue,1.8,'stroke-dasharray="4 4"'))}
+      <g class="molecule">${ligand.head}</g>
+    </g>
+    <g id="jak-core-grp" class="region">
+      <path class="loop" d="M245 39 C273 58 273 95 305 88 S316 57 353 38 L344 30 C305 52 318 76 300 76 S284 47 251 30Z"/>
+      ${txt(383,43,labels.ploop,15)}
+      ${line(244,231,251,187,ink,1,'opacity=".65"')}
+      <g class="molecule core">${ligand.core}</g>
+      <g class="clash">${map([9,15,21],r=>path(`M${300-r} 90 q${r} ${2*r} ${2*r} 0`,dark,2,'stroke-dasharray="3 3"'))}
+        ${txt(211,52,labels.clash,13,"middle",dark)}</g>
+    </g>
+    <g id="jak-atp-grp" class="region">
+      <g class="atp">${path("M466 128l13 -8 14 8v16l-14 8 -13 -8Z M493 128l16 -4 8 13 -10 13 -14 -6 M517 137h12",ink,2)}
+      ${map([535,549,563],x=>dot(x,137,6,paper,ink))}</g>
+      ${path("M476 158L547 107",dark,2)+txt(514,182,labels.atpBlocked,15)}
+    </g>`;
+  const details = [...sites,{title:sites[1].mirrorTitle,body:sites[1].mirrorBody}];
+  put("jak",`<div class="jak-head"><small>${c.jakEyebrow}</small><h3>${c.jakTitle}</h3><p>${c.jakIntro}</p></div>
+    <div class="jak-stage">${svg(labels.aria,620,280,drawing)}
+      <span class="jak-badge">${c.jakModeledBadge}</span>
+      ${map(sites,(site,i)=>`<button class="hotspot" style="left:${100*anchors[i][0]/620}%;top:${100*anchors[i][1]/280}%">${site.num}</button>`)}
+    </div>
+    <div class="jak-side">
+      <div role="radiogroup" aria-label="${c.jakToggleAria}">${map([c.jakToggleA,c.jakToggleB],label=>{
+        const [config, name] = label.split(" · ");
+        return `<button role="radio"><strong>${config}</strong><span>${name}</span></button>`;
+      })}</div>
+      <div class="jak-sites">${map(sites,s=>`<button>${s.num}</button>`)}<small>${c.jakHotspotHint}</small></div>
+      <div class="jak-stack"><div class="jak-detail" id="jak-detail" aria-live="polite"></div>
+        ${map(details,d=>`<div aria-hidden="true"><b>${d.title}</b><br>${d.body}</div>`)}</div>
+    </div>`);
+  const root = $("#jak"), core = root.querySelector(".core");
+  const radios = [...root.querySelectorAll('[role="radio"]')];
+  const buttons = [...root.querySelectorAll(".hotspot,.jak-sites button")];
+  let mirror = false, chosen = -1, swap;
+  function select(i) {
+    chosen = i;
+    root.querySelectorAll(".region").forEach((g,j)=>g.classList.toggle("dim",i>=0 && i!==j));
+    buttons.forEach((b,j)=>{
+      b.setAttribute("aria-controls","jak-detail");
+      b.setAttribute("aria-expanded",i===j%3);
+      b.setAttribute("aria-label",details[mirror && j%3===1?3:j%3].title);
+    });
+    const d = details[i===1 && mirror?3:Math.max(0,i)];
+    $(".jak-detail").innerHTML = i<0?c.jakHotspotHint:`<b>${d.title}</b><br>${d.body}`;
+  }
+  function change(i) {
+    radios.forEach((b,j)=>{
+      b.setAttribute("aria-checked",i===j);
+      b.tabIndex = i===j?0:-1;
+    });
+    const changed = mirror !== !!i;
+    mirror = !!i;
+    root.classList.toggle("mirror-state",mirror);
+    $(".jak-badge").setAttribute("aria-hidden",!mirror);
+    if (changed) {
+      clearTimeout(swap);
+      const render = () => core.innerHTML = mirror ? ligand.mirror : ligand.core;
+      core.getAnimations().forEach(a=>a.cancel());
+      if (reduced.matches) render();
+      else {
+        core.animate([{transform:"scaleY(1)"},{transform:"scaleY(0)"},{transform:"scaleY(1)"}],
+          {duration:480,easing:"ease-in-out"});
+        swap = setTimeout(render,240);
+      }
+    }
+    select(changed ? 1 : chosen);
+  }
+  reduced.addEventListener("change",()=>{
+    if (!reduced.matches) return;
+    clearTimeout(swap);
+    core.getAnimations().forEach(a=>a.cancel());
+    core.innerHTML = mirror?ligand.mirror:ligand.core;
+  });
+  buttons.forEach((b,i)=>{
+    b.onfocus = b.onclick = () => select(i%3);
+    b.onpointerenter = e => { if(e.pointerType==="mouse") select(i%3); };
+  });
+  radios.forEach((b,i)=>{
+    b.onclick = () => change(i);
+    b.onkeydown = e => {
+      if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        change(1-i);
+        radios[1-i].focus();
+      }
+    };
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && chosen >= 0 && (root.matches(":hover") || root.contains(e.target))) select(-1);
+  });
+  change(0);
+  select(1);
+})();
+
+// Keep headings and captions outside horizontal chart viewports.
+(() => {
+  const chart = $("#scale > svg");
+  const wrapper = document.createElement("div");
+  wrapper.className = "scroll";
+  chart.before(wrapper);
+  wrapper.append(chart);
+  const observed = new WeakSet();
+  const resize = new ResizeObserver(entries=>entries.forEach(({target})=>refresh(target)));
+  function refresh(el) {
+    el.classList.toggle("swipe", el.scrollWidth>el.clientWidth+1 && el.scrollLeft<2);
+  }
+  function watch() {
+    document.querySelectorAll(".scroll,#slivers,.compare-grid,#elr .field:has(table)").forEach(el=>{
+      if (!observed.has(el)) {
+        observed.add(el);
+        resize.observe(el);
+        el.addEventListener("scroll",()=>refresh(el),{passive:true});
+      }
+      refresh(el);
+    });
+  }
+  watch();
+  for (const id of ["elr","comparison","ranking"]) {
+    new MutationObserver(watch).observe($("#"+id),{childList:true});
+  }
 })();

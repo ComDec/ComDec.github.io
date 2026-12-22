@@ -13,7 +13,7 @@ body {
   padding: 0 var(--space-lg);
   background: var(--color-paper);
   color: var(--color-ink);
-  font: 20px/1.62 var(--font-body);
+  font: clamp(17px, 1.05rem + .25vw, 19.5px)/1.65 var(--font-body);
 }
 ::selection {
   background: var(--color-dark-soft);
@@ -81,3 +81,8 @@ svg text {
     scroll-behavior: auto !important;
   }
 }
+
+html { -webkit-text-size-adjust: 100%; }
+h1,h2,h3,section { scroll-margin-top: 72px; }
+body:lang(zh-CN) { line-height: 1.82; line-break: strict; }
+code,pre,dd,a { overflow-wrap: anywhere; }

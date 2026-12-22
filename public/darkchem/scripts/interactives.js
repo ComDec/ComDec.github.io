@@ -57,8 +57,8 @@ const tabs = (id, labels) =>
 const panels = {
   compareRaw: "#comparison", cases: "#si", format: "#record,#ord",
   pages: "#lab", steps: "#lab", phases: "#profile,#transfer,#graph",
-  mechView: "#transfer,#graph", firewall: "#ranking", mirror: "#stages",
-  stages: "#explain", units: "#fisher",
+  mechView: "#transfer,#graph", firewall: "#ranking",
+  stages: "#explain",
 };
 function settle(selector, pulse = false) {
   if (reduced.matches) return;
@@ -111,7 +111,7 @@ const scaleX = (e, energy) =>
   energy
     ? (Math.atanh(Math.min(0.999, e / 100)) * 2 * 0.0019872 * 298) / 4.5
     : e / 100;
-function strip(w, metric = "ee", both = true, energy = false) {
+function strip(w, metric = "ee", both = true, energy = false, positions) {
   let r = Math.min(3.1, w / 200);
   // Preserve exact x coordinates even for tied values in narrow viewports.
   const series = D[metric].slice(0, both ? 2 : 1);
@@ -138,6 +138,7 @@ function strip(w, metric = "ee", both = true, energy = false) {
         let j = 0;
         while (used[j] > x - step) j++;
         used[j] = x;
+        if (positions) positions.push([x, 79 + i * 83 - j * step]);
         return dot(
           0,
           0,
@@ -537,24 +538,33 @@ put(
     legend +
     `<div id="remap"></div><h3>${netCopy.fisherH3}</h3><div id="fisher" role="slider" aria-valuemin="0" aria-valuemax="100"></div><div class="note">${netCopy.fisherNote}</div>`,
 );
-bind("units", (i) => {
-  const w = width(),
-    s = strip(w, "ee", true, i);
-  const old = [...document.querySelectorAll("#remap circle")].map(
-    (c) => c.style.transform,
-  );
-  put("remap", s);
-  if (old.length && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-    document.querySelectorAll("#remap circle").forEach((c, k) =>
-      c.animate([{ transform: old[k] }, { transform: c.style.transform }], {
-        duration: 450,
-        easing: getComputedStyle(document.documentElement).getPropertyValue("--unfold").trim(),
-      }),
-    );
-  const root = $("#fisher"),
-    start = performance.now(),
-    from = mix;
-  cancelAnimationFrame(raf);
+{
+  const w = width(), root = $("#fisher"), layouts = [[], []];
+  layouts.forEach((layout,i) => strip(w, "ee", true, !!i, layout));
+  const axis = y => map(["ee", "ddg"], (name,i) =>
+    `<g class="axis-${name}">${map(seq(6), j =>
+      txt(20+(w-40)*j/5,y,i ? (.9*j).toFixed(1) : j*20+"%",12))}</g>`);
+  const guide = (top,bottom,ee,label) => map(["ee","ddg"], (name,i) => {
+    const pos = 20 + (w-40)*scaleX(i ? 90 : ee, !!i);
+    return `<g class="guide axis-${name}">${line(pos,top,pos,bottom,rule,1,'stroke-dasharray="4 4"') +
+      txt(pos,bottom===173?186:14,i ? "1.74 kcal/mol" : label,12)}</g>`;
+  });
+  put("remap", svg(heroCopy.dotStripAria.replace("{metric}", "|ee| / |ΔΔG‡|"),w,210,
+    line(20,88,w-20,88)+line(20,173,w-20,173)+axis(204)+guide(6,173,50,"50%")+
+    map(layouts[0],([x,y],k) => dot(x,y,3.2,k<100?ink:dark,"none",
+      `data-point="${k<100?0:1}" aria-label="${k<100?heroCopy.dotMain:heroCopy.dotSI} · ${D.ee[k<100?0:1].dots[k%100]}% ee"`))));
+  root.innerHTML = svg(netCopy.fisherAria,w,163,
+    line(20,21,20,133)+line(20,133,w-20,133)+curve([],blue,2.5)+guide(20,133,90,"90% |ee|")+
+    dot(0,0,4,blue)+line(0,22,0,133,dark,1,'class="cursor"')+dot(0,0,4,dark)+
+    txt(9,24,"1",12)+txt(9,137,"0",12)+axis(154))+"<output></output>";
+  const particles = [...document.querySelectorAll("#remap circle")];
+  const axes = [...document.querySelectorAll("#lens .axis-ee,#lens .axis-ddg")];
+  let axisProgress = 0;
+  const [reference,marker] = root.querySelectorAll("circle");
+  const pointer = root.querySelector(".cursor"), plot = root.querySelector("polyline");
+  const attr = (node,values) => {
+    for (const key in values) node.setAttribute(key, values[key]);
+  };
   const x = (e) =>
       20 + (w - 40) * (((1 - mix) * e) / 100 + mix * scaleX(e, true)),
     S = (e) => (1 - (e / 100) ** 2) ** 2,
@@ -562,7 +572,6 @@ bind("units", (i) => {
   root.tabIndex = 0;
   root.dataset.point = "sensitivity";
   const draw = () => {
-    const ref = x(90);
     root.setAttribute("aria-valuenow", cursor.toFixed(1));
     root.setAttribute(
       "aria-label",
@@ -572,54 +581,45 @@ bind("units", (i) => {
         s: (100 * S(cursor)).toFixed(1),
       }),
     );
-    root.innerHTML =
-      svg(
-        netCopy.fisherAria,
-        w,
-        163,
-        line(20, 21, 20, 133) +
-          line(20, 133, w - 20, 133) +
-          curve(
-            seq(160).map((j) => {
-              let e = (j * 99.9) / 159;
-              return [x(e), y(e)];
-            }),
-            blue,
-            2.5,
-          ) +
-          line(ref, 20, ref, 133, ink, 1, 'stroke-dasharray="4 4"') +
-          txt(ref, 14, mix > 0.5 ? "1.74 kcal/mol" : "90% |ee|", 12) +
-          dot(x(92), y(92), 4, blue) +
-          line(x(cursor), 22, x(cursor), 133, dark) +
-          dot(x(cursor), y(cursor), 4, dark) +
-          txt(9, 24, "1", 12) +
-          txt(9, 137, "0", 12) +
-          map(seq(6), (j) =>
-            txt(
-              x(
-                (1 - mix) * Math.min(99.9, 20 * j) +
-                  mix * 100 * Math.tanh((0.9 * j) / (2 * 0.0019872 * 298)),
-              ),
-              154,
-              mix > 0.5 ? (0.9 * j).toFixed(1) : 20 * j + "%",
-              12,
-            ),
-          ),
-      ) +
-      "<output>" +
-      root.getAttribute("aria-label") +
-      "</output>";
+    root.lastChild.textContent = root.getAttribute("aria-label");
+    attr(pointer,{x1:x(cursor),x2:x(cursor)});
+    attr(marker,{cx:x(cursor),cy:y(cursor)});
   };
-  function frame(now) {
-    let t =
-      reduced.matches || from === i
-        ? 1
-        : Math.min(1, Math.max(0, now - start) / 450);
-    mix = i + (from - i) * (1 - t) ** 3;
-    draw();
-    if (t < 1) raf = requestAnimationFrame(frame);
+  let target = 0;
+  function animate(i) {
+    cancelAnimationFrame(raf);
+    const start = performance.now(), from = mix, axisStart = axisProgress;
+    const live = particles.map(c => [c.cx.baseVal.value,c.cy.baseVal.value,c.r.baseVal.value]);
+    const snap = reduced.matches || target === i;
+    target = i;
+    function frame(now) {
+      const ms = snap ? 840 : Math.max(0,now-start);
+      const t = Math.min(1,ms/840);
+      mix = from+(i-from)*t*t*(3-2*t);
+      axisProgress = axisStart + (i-axisStart)*t;
+      axes.forEach(a => {
+        const distance = a.classList.contains("axis-ee") ? axisProgress : 1-axisProgress;
+        attr(a,{opacity:Math.max(0,1-distance/.42)});
+      });
+      particles.forEach((node,k) => {
+        const delay = 150*(i?k%100:99-k%100)/99;
+        const p = Math.min(1,Math.max(0,(ms-delay)/690));
+        const u = 1-(1-p)**5, breath = Math.sin(Math.PI*p);
+        const [a,b,r] = live[k], [X,Y] = layouts[i][k];
+        attr(node,{cx:a+(X-a)*u,cy:b+(Y-b)*u-breath*(k<100?5.5:4.2),r:r+(3.2-r)*u+.6*breath});
+      });
+      attr(plot,{points:seq(160).map(j => {
+        const e = j*99.9/159;
+        return [x(e),y(e)];
+      }).join(" ")});
+      attr(reference,{cx:x(92),cy:y(92)});
+      draw();
+      if (t<1) raf = requestAnimationFrame(frame);
+    }
+    frame(start);
   }
-  frame(start);
+  bind("units", animate);
+  reduced.addEventListener("change", () => { if (reduced.matches) animate(target); });
   root.onpointermove = (e) => {
     if (root.getAttribute("aria-pressed") === "true") return;
     const box = root.firstChild.getBoundingClientRect(),
@@ -644,7 +644,7 @@ bind("units", (i) => {
       draw();
     }
   };
-});
+}
 const stages = netCopy.stages,
   detail = netCopy.stageDetails;
 
@@ -662,11 +662,12 @@ function complexDrawing() {
     }
     return `<g transform="translate(${x} ${y}) rotate(${rotation}) translate(${-a} ${-b})">${paths}</g>`;
   }
-  const dash = 'stroke-dasharray="5 4"';
+  const dash = 'class="cycle" stroke-dasharray="5 4"';
   return svg(
     netCopy.stages[2],
     400,
     442,
+    `<circle class="cutoff" cx="192" cy="262" r="62" fill="none" stroke="${blue}" stroke-width="2" stroke-dasharray="6 5"/>` +
     place("CBS", 180, 215, 0) +
       place("Acetophenone", 157, 299, -90) +
       line(172, 232, 160, 253, blue, 3, dash) +
@@ -684,15 +685,15 @@ function wells(mirror) {
     netCopy.stages[1],
     180,
     166,
-    `<g transform="${mirror ? "translate(180 0) scale(-1 1)" : ""}">
+    `<g class="wells"><circle class="probe" r="3" fill="${dark}"/>
       <path d="M6 23 Q40 149 73 64 Q90 22 107 64 Q139 120 174 23" fill="none" stroke="${blue}" stroke-width="2"/>
       ${map(
         [
           [41, 95],
           [138, 81],
         ],
-        ([x, y]) =>
-          map(
+        ([x, y],i) =>
+          `<g class="well-tripod well-${i?"b":"a"}">`+map(
             [
               [-20, -16],
               [18, -21],
@@ -708,7 +709,7 @@ function wells(mirror) {
                 j === 2 ? 3 : 1.5,
                 j === 0 ? 'stroke-dasharray="3 2"' : "",
               ) + dot(x + dx, y + dy, 4, j === 1 ? blue : ink),
-          ) + dot(x, y, 5, blue),
+          ) + dot(x, y, 5, blue)+"</g>",
       )}
     </g>` +
       txt(41, 134, a) +
@@ -722,14 +723,14 @@ const contrast = svg(
   180,
   182,
   txt(90, 14, netCopy.contrastShared, 13) +
-    line(10, 100, 170, 100) +
+    '<g class="calibrate">' + line(10, 100, 170, 100) +
     map(
       [60, 28, 45, 21],
       (v, i) =>
         rect(18 + i * 40, 100 - v, 17, v, i < 2 ? blue : ink) +
         txt(26 + i * 40, 117, "ABCD"[i], 12),
     ) +
-    curve(
+    '<g class="emphasis">' + curve(
       [
         [39, 40],
         [46, 40],
@@ -740,8 +741,8 @@ const contrast = svg(
       1.5,
     ) +
     txt(56, 34, "ΔM", 12, "start", blue) +
-    txt(90, 139, netCopy.contrastPrior, 12) +
-    line(90, 146, 90, 160, blue, 1.5) +
+    "</g></g>" + txt(90, 139, netCopy.contrastPrior, 12) +
+    '<g class="emphasis">' + line(90, 146, 90, 160, blue, 1.5) +
     curve(
       [
         [85, 155],
@@ -751,7 +752,7 @@ const contrast = svg(
       blue,
       1.5,
     ) +
-    txt(90, 178, netCopy.contrastRegime, 13, "middle", blue),
+    "</g>" + txt(90, 178, netCopy.contrastRegime, 13, "middle", blue),
 );
 function energyAxis(mirror) {
   const v = Math.abs(D.cbs.ddg_signed_kcal_mol) * (mirror ? 1 : -1);
@@ -768,7 +769,8 @@ function energyAxis(mirror) {
       blue,
     ) +
       line(12, 72, 168, 72) +
-      rect(90 + Math.min(v, 0) * 26, 46, Math.abs(v) * 26, 18, blue) +
+      `<rect class="ghost" x="90" y="46" height="18" width="${Math.abs(v)*26}" fill="none" stroke="${blue}" stroke-dasharray="3 3"/>` +
+      rect(90, 46, Math.abs(v)*26, 18, blue) +
       line(90, 35, 90, 78, ink, 1.5) +
       map(
         seq(7),
@@ -800,11 +802,40 @@ put(
     ) +
     '</div><div id="explain" aria-live="polite"></div><div class="readout blue" aria-live="polite">ŷ(C̄, S) + ŷ(C, S) = 0.000 kcal/mol</div>',
 );
-bind("mirror", (i) => {
+for (const [i,name] of ["CBS","Acetophenone"].entries()) {
+  const el = document.querySelectorAll("#stages button:first-child svg")[i];
+  el.insertAdjacentHTML("beforeend",map(D.anchors[name], ([x,y]) =>
+    map([9,16],r => `<circle class="beacon" cx="${x}" cy="${y}" r="${r}" stroke="${blue}" stroke-width="2" fill="none"/>`)));
+}
+put("energyWells", wells(false));
+put("signed", energyAxis(false));
+let signedFrame, signedValue = -Math.abs(D.cbs.ddg_signed_kcal_mol);
+function readSign() {
+  cancelAnimationFrame(signedFrame);
+  const start = performance.now(), from = signedValue;
+  const chain = $("#chain"), magnitude = Math.abs(D.cbs.ddg_signed_kcal_mol);
+  const to = chain.classList.contains("mirror") ? magnitude : -magnitude;
+  function step(now) {
+    const t = reduced.matches || chain.classList.contains("paused") || from===to ? 1 :
+      Math.min(1,Math.max(0,now-start)/620);
+    signedValue = from + (to-from)*t*t*(3-2*t);
+    $("#signed text").textContent = (signedValue<0?"−":"+")+Math.abs(signedValue).toFixed(3);
+    $("#signed rect:last-of-type").setAttribute("transform",`translate(90 0) scale(${signedValue/magnitude} 1) translate(-90 0)`);
+    $("#signed .ghost").setAttribute("transform",`translate(90 0) scale(${-signedValue/magnitude} 1) translate(-90 0)`);
+    if (t<1) signedFrame = requestAnimationFrame(step);
+  }
+  step(start);
+}
+reduced.addEventListener("change", readSign);
+bind("mirror", (i, clicked) => {
   $("#chain").classList.toggle("mirror", !!i);
-  put("energyWells", wells(i));
+  const [a,b,chi] = document.querySelectorAll("#energyWells text");
+  a.textContent = i?"pro-S":"pro-R";
+  b.textContent = i?"pro-R":"pro-S";
+  chi.textContent = i?"χ(C̄) = −1":"χ(C) = +1";
+  if (clicked) settle($("#energyWells rect"),true);
   put("paths", i ? "pro-S / pro-R" : "pro-R / pro-S");
-  put("signed", energyAxis(i));
+  readSign();
 });
 bind("stages", (i) => {
   $("#chain").classList.toggle("isolate", i === 2);
@@ -907,6 +938,15 @@ put(
       `<div class="scroll" id="ranking"></div><div class="note">${netCopy.zsNote}</div>`,
   ),
 );
+for (const b of document.querySelectorAll("#firewall button")) {
+  const split = b.textContent.indexOf(" (");
+  if (split>0) {
+    const suffix = document.createElement("span");
+    suffix.textContent = b.textContent.slice(split);
+    b.textContent = b.textContent.slice(0,split);
+    b.append(suffix);
+  }
+}
 bind("firewall", (i) => {
   const rows = D.zs_public[i ? "S5" : "F6"]
     .slice()

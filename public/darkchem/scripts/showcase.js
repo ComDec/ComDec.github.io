@@ -58,7 +58,7 @@
             "si",
             '<div id="slivers"></div>',
             tabs("format", [V.recordTab, V.jsonTab]) +
-              `<div id="record"><div id="fields"></div><div class="ligand-pair grow">${map(["si", "partner"], (id) => flip("", `<div class="ligView" id="${id}3d"></div><div class="ligInfo" id="${id}Identity"></div>`))}</div><div class="foot"><select id="library" title="${V.browseAll12}" aria-label="${V.siSelectAria}">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><label><input type="checkbox" id="siH" checked> ${V.hideNonPolarH}</label></div></div><pre id="ord" hidden></pre>`,
+              `<div id="record"><div id="fields"></div><div class="ligand-pair grow">${map(["si", "partner"], (id) => flip("", `<div class="ligView" id="${id}3d"></div><div class="ligInfo" id="${id}Identity"></div>`))}</div><div class="foot"><button class="lig-trigger" role="combobox" aria-controls="lig-listbox" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="lig-label lig-value"><span class="sr-only" id="lig-label">${V.siSelectAria}</span><span id="lig-value"></span><svg aria-hidden="true" viewBox="0 0 12 12"><path d="M1 4L6 9L11 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><select id="library" class="sr-only" tabindex="-1" aria-hidden="true" title="${V.browseAll12}" aria-label="${V.siSelectAria}">${map(Object.values(D.siGeometries), (g) => `<option value="${g.id}">${g.id} · ${g.label}</option>`)}</select><label><input type="checkbox" id="siH" checked> ${V.hideNonPolarH}</label></div></div><pre id="ord" hidden></pre>`,
           ),
       ) +
       act(
@@ -102,6 +102,9 @@
     const observer = new ResizeObserver(request);
     root.addEventListener("animationend", e => {
       if (e.animationName === "settle-in") request();
+    });
+    root.addEventListener("transitionend", e => {
+      if (e.propertyName === "transform" && e.target.matches("#slivers > div,#clues > div")) request();
     });
     function mark(i) {
       root
@@ -221,14 +224,105 @@
   const hide = () => viewers.forEach((view) => view.hide($("#siH").checked));
   hide();
   $("#siH").onchange = hide;
+  const formatFormula = formula => formula.replace(/([A-Za-z)])(\d+)/g, "$1<sub>$2</sub>");
+
+  function ligandPicker() {
+    const select = $("#library"), trigger = $(".lig-trigger");
+    const items = Object.values(D.siGeometries);
+    document.body.insertAdjacentHTML("beforeend", `
+      <div id="lig-scrim" hidden></div>
+      <ul role="listbox" id="lig-listbox" aria-label="${V.siSelectAria}" hidden>
+      ${map(items, (g,i) => `<li role="option" id="lig-${i}">${g.label} · ${g.id}
+        <code>${formatFormula(g.formula)}${g.axial_dihedral_deg == null ? "" : " · " + g.axial_dihedral_deg.toFixed(1) + "°"}</code></li>`)}
+      </ul>`);
+    const list = $("#lig-listbox"), scrim = $("#lig-scrim");
+    let active, buffer = "", timer;
+    function place() {
+      if (list.hidden) return;
+      if (innerWidth <= 640) return list.removeAttribute("style");
+      const r = trigger.getBoundingClientRect(), w = Math.max(r.width, 270);
+      const above = innerHeight - r.bottom < 326 && r.top > innerHeight - r.bottom;
+      Object.assign(list.style, {
+        width: w + "px", left: Math.max(8, Math.min(r.left, innerWidth-w-8))+"px",
+        maxHeight: Math.min(310, (above ? r.top : innerHeight-r.bottom)-16)+"px",
+        bottom: above ? innerHeight-r.top+8+"px" : "auto",
+        top: above ? "auto" : r.bottom+8+"px"
+      });
+    }
+    function highlight(index) {
+      active = Math.max(0, Math.min(items.length-1, index));
+      const row = list.children[active];
+      list.querySelector(".active")?.classList.remove("active");
+      row.classList.add("active");
+      trigger.setAttribute("aria-activedescendant", row.id);
+      if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+      else if (row.offsetTop + row.offsetHeight > list.scrollTop + list.clientHeight)
+        list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
+    }
+    function close(commit = false) {
+      list.hidden = scrim.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.removeAttribute("aria-activedescendant");
+      buffer = "";
+      if (commit) {
+        select.selectedIndex = active;
+        select.dispatchEvent(new Event("change", {bubbles:true}));
+      }
+    }
+    function open() {
+      trigger.focus({preventScroll:true});
+      list.hidden = scrim.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      place();
+      highlight(select.selectedIndex);
+    }
+    trigger.onclick = () => list.hidden ? open() : close();
+    trigger.onkeydown = e => {
+      const k = e.key, wasOpen = !list.hidden;
+      if (k === "Tab") return close(wasOpen);
+      if (k === "Escape") return close();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!["ArrowDown","ArrowUp","Home","End","Enter"," "].includes(k) && k.length !== 1) return;
+      e.preventDefault();
+      if (!wasOpen) open();
+      if (k === "Enter" || k === " ") return wasOpen && close(true);
+      if (k === "Home" || k === "End") return highlight(k === "Home" ? 0 : items.length-1);
+      if (k.startsWith("Arrow")) return wasOpen && highlight(active + (k === "ArrowDown" ? 1 : -1));
+      clearTimeout(timer);
+      buffer += k.toLowerCase();
+      timer = setTimeout(() => buffer = "", 500);
+      const i = items.findIndex(g => [g.id,g.label].some(x => x.toLowerCase().startsWith(buffer)));
+      if (i >= 0) highlight(i);
+    };
+    list.onmousedown = e => e.preventDefault();
+    list.onclick = e => {
+      const row = e.target.closest("li");
+      if (row) {
+        highlight([...list.children].indexOf(row));
+        close(true);
+      }
+    };
+    document.addEventListener("pointerdown", e => {
+      if (!list.hidden && !list.contains(e.target) && !trigger.contains(e.target)) close();
+    });
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return id => {
+      select.value = id;
+      $("#lig-value").textContent = select.selectedOptions[0]?.textContent || id;
+      [...list.children].forEach((row,i) => row.setAttribute("aria-selected", i === select.selectedIndex));
+    };
+  }
+  const syncLigand = ligandPicker();
+
   function conform(side, id, name, role, page) {
     const g = D.siGeometries[id] || D.paired[id],
       geo = D.geometries[id] || g;
     const view = viewers[side],
       card = document.querySelectorAll("#si .flip")[side];
-    if (!side) $("#library").value = id;
+    if (!side) syncLigand(id);
     const info = [
-      g.formula,
+      formatFormula(g.formula),
       g.axial_dihedral_deg == null
         ? ""
         : V.axialPrefix + " " + g.axial_dihedral_deg.toFixed(1) + "°",

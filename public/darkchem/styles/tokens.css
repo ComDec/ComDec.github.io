@@ -61,7 +61,25 @@
   --space-2xl: 64px;
   --space-3xl: 96px;
   --space-4xl: 144px;
-  --measure: 680px;
+  --inset-3: 3px;
+  --inset-6: 6px;
+  --inset-10: 10px;
+  --inset-14: 14px;
+  --inset-18: 18px;
+  --inset-22: 22px;
+  --measure: 700px;
+  --segment-track: #EAE4D7;
+  --option-focus: rgba(28,25,23,.05);
+  --vellum: #F4F0E6;
+  --pocket: #ECE5D6;
+  --pocket-deep: #E2D9C6;
+  --popup: #FFFEFB;
+  --fine: rgba(28,25,23,.09);
+  --hair: rgba(28,25,23,.14);
+  --hover: rgba(28,25,23,.28);
+  --scrim: rgba(28,25,23,.24);
+  --lift: 0 2px 6px rgba(28,25,23,.06);
+  --floating: 0 14px 32px -8px rgba(28,25,23,.16);
   --breakout: 1060px;
   --max-shell: 1360px;
 }
@@ -114,6 +132,7 @@
   --signal: var(--color-model);
 }
 html[lang="zh-CN"] {
+  --measure: 660px;
   --font-body: "Source Serif 4", "Songti SC", "Noto Serif CJK SC", STSong, serif;
   --font-display: var(--font-body);
   --font-ui: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
