@@ -494,7 +494,8 @@ put(
     `<h3>${llmCopy.rightTitle}</h3>` + pareto(1),
     "paretos",
   ) +
-    `<div id="modelnote" class="readout"><span></span><button id="replayClimb">${llmCopy.replayClimb}</button></div><footer>${llmCopy.footer}</footer>`,
+    `<div id="modelnote" class="readout"><span></span><button id="replayClimb">${llmCopy.replayClimb}</button></div>` +
+    (llmCopy.footer ? `<footer>${llmCopy.footer}</footer>` : ""),
 );
 function modelReadout(i) {
   const r = D.llmsCost15[i];
