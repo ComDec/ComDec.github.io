@@ -157,10 +157,11 @@ function strip(w, metric = "ee", both = true, energy = false, positions) {
     210,
     line(20, 88, w - 20, 88) +
       line(20, 173, w - 20, 173) +
-      line(w / 2, 6, w / 2, 173, rule, 1, 'stroke-dasharray="4 4"') +
+      line(w / 2, w < 500 ? 17 : 6, w / 2, 173, rule, 1, 'stroke-dasharray="4 4"') +
+      (w < 500 && !energy ? txt(w / 2, 12, "50%", 11) : "") +
       marks +
       map(
-        seq(11).filter((j) => w > 600 || j % 2 === 0 || j === 5),
+        seq(11).filter((j) => w > 600 || j % 2 === 0 || (j === 5 && w >= 500)),
         (j) =>
           txt(
             20 + ((w - 40) * j) / 10,
@@ -193,7 +194,7 @@ put(
     svg(
       heroCopy.svgAria,
       1060,
-      215,
+      242,
       rect(24, 4, 506, 174, "var(--color-dark-soft)") +
         line(530, 4, 530, 178, deep, 1, 'stroke-dasharray="4 4"') +
         `<path d="M24 178 Q460 178 580 176 C830 174 866 161 923 70 S1002 103 1036 178Z" fill="${ink}" fill-opacity=".14" stroke="${ink}" stroke-width="2"/>
@@ -205,10 +206,10 @@ ${txt(240, 134, heroCopy.siLabel, 18, "middle", accent)}</g>` +
         map(seq(11), (i) =>
           txt(
             24 + i * 101.2,
-            199,
+            222,
             i * 10 + "%",
             14,
-            i === 10 ? "end" : "middle",
+            i === 10 ? "end" : i === 0 ? "start" : "middle",
           ),
         ) +
         map([0, 20, 50, 92], (v) =>
@@ -338,6 +339,7 @@ const names = [
 ];
 
 const x0 = 420, barScale = 4.4, scoreX = 1052;
+const compactRows = [];
 const chart = svg(
   verifyCopy.ocsrSvgAria,
   1060,
@@ -360,6 +362,14 @@ const chart = svg(
           prior == null
             ? ` (${matches})`
             : ` (+${(score - prior).toFixed(digits)} pp)`;
+      const meta = sample + (i === 3 ? " · F1" : "") +
+            (i < 2 ? verifyCopy.ocsrAdjudicated : "") +
+            (model ? verifyCopy.ocsrVs + model : "");
+      const bar = (value, suffix = "") =>
+        `<div class="ocsr-bar"><i style="--score:${value}%"></i><span>${pct(value)}${suffix}</span></div>`;
+      compactRows.push(`<li><strong>${verifyCopy.ocsrLabels[i]}</strong><small>${meta}${i === 0 ? gain : ""}</small>
+        ${bar(score, i === 0 ? ` (${matches})` : gain)}
+        ${prior == null ? `<small>${verifyCopy.ocsrNoBaseline}</small>` : bar(prior)}</li>`);
       return (
         `<g class="metric" style="--row:${i}">` +
         txt(
@@ -373,9 +383,7 @@ const chart = svg(
         txt(
           0,
           y + 33,
-          sample + (i === 3 ? " · F1" : "") +
-            (i < 2 ? verifyCopy.ocsrAdjudicated : "") +
-            (model ? verifyCopy.ocsrVs + model : ""),
+          meta,
           13,
           "start",
         ) +
@@ -392,7 +400,7 @@ put(
   "verify",
   `<div id="acts"></div>
 <div class="legend scores">${verifyCopy.ocsrLegend}</div>
-<figure id="ocsr-bars" class="scroll" aria-label="${verifyCopy.ocsrAria}">${chart}</figure>
+<figure id="ocsr-bars" aria-label="${verifyCopy.ocsrAria}">${chart}<div class="ocsr-compact"><ul>${compactRows.join("")}</ul></div></figure>
 <div class="dark">${verifyCopy.ocsrNote}</div>
 <footer>${verifyCopy.ocsrFooter} <a href="https://compbio.sjtu.edu.cn/services/ocsr/" target="_blank" rel="noopener">${verifyCopy.ocsrOpen}</a></footer>`,
 );
@@ -415,8 +423,8 @@ function pareto(k) {
   const offsets = k
     ? { 13: [-5, -32], 11: [-8, -39], 4: [-8, -10], 0: [-10, 5], 2: [-8, -12] }
     : {
-        14: [-6, -37],
-        13: [10, -11],
+        14: [-6, -49],
+        13: [-28, -25],
         7: [-10, -10],
         5: [-10, -8],
         4: [12, 6],
@@ -460,7 +468,8 @@ function pareto(k) {
               r.model
                 .replace("Claude ", "")
                 .replace(" 1017", "")
-                .replace(" 0813", ""),
+                .replace(" 0813", "")
+                .replace("V4.1 Flash", k ? "V4.1 Flash" : `<tspan x="${a + dx}" dy="15">V4.1 Flash</tspan>`),
               13,
               dx < 0 && a > 160 ? "end" : "start",
               deep,

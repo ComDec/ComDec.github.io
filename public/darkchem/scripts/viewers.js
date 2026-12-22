@@ -86,6 +86,20 @@ const Viewers = (() => {
       if (el.hasPointerCapture(e.pointerId)) move(e);
     };
   }
+  async function loadImage(img, primarySrc, fallbackSrc) {
+    const load = src => new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("Cannot load " + src));
+      img.src = src;
+      if (img.complete && img.naturalWidth) resolve();
+    });
+    try {
+      await load(primarySrc).catch(() => load(fallbackSrc));
+      if (img.decode) await img.decode().catch(() => {});
+    } finally {
+      img.onload = img.onerror = null;
+    }
+  }
   function wall(inspect) {
     const el = $("#mosaic"),
       slider = $("#scan"),
@@ -105,9 +119,13 @@ const Viewers = (() => {
       ),
     );
     function preview(i) {
-      let box = D.scanWall[i].box.map((n) => 2 * n);
+      const [x, y, w, h] = D.scanWall[i].box;
       return [rawImg, cleanImg].map((layer) => {
         const c = document.createElement("canvas");
+        const edge = (n, size, span) => Math.max(0, Math.min(size, Math.round(n * size / span)));
+        const X = n => edge(n, layer.naturalWidth, 1680);
+        const Y = n => edge(n, layer.naturalHeight, 840);
+        const box = [X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y)];
         c.width = box[2];
         c.height = box[3];
         c.getContext("2d").drawImage(layer, ...box, 0, 0, c.width, c.height);
@@ -288,13 +306,25 @@ const Viewers = (() => {
       ([e], io) => {
         if (e.isIntersecting) {
           io.disconnect();
-          rawImg.src = BASE + "assets/scan_wall_raw.webp";
-          cleanImg.src = BASE + "assets/scan_wall_clean.webp";
-          Promise.all([rawImg.decode(), cleanImg.decode()]).then(() => {
+          const small = el.clientWidth * Math.min(2, devicePixelRatio || 1) <= 1680;
+          const fetchLayer = (img, name) => {
+            const base = BASE + "assets/scan_wall_" + name;
+            const full = base + ".webp";
+            return loadImage(img, small ? base + "_1680.webp" : full,
+              small ? full : full + "?retry=" + Date.now());
+          };
+          Promise.all([fetchLayer(rawImg, "raw"), fetchLayer(cleanImg, "clean")]).then(() => {
             ready = true;
             el.inert = false;
             paint();
             enter.observe(el);
+          }).catch(err => {
+            console.error(err);
+            slider.disabled = $("#again").disabled = true;
+            const status = document.createElement("p");
+            status.setAttribute("role", "status");
+            status.textContent = IS_ZH ? "图像加载失败，请刷新页面重试。" : "Images unavailable. Reload the page to retry.";
+            el.parentElement.after(status);
           });
         }
       },
@@ -868,8 +898,8 @@ const Viewers = (() => {
           label = (i === 17 ? netCopy.scalingMean : "EE-Net ") + v.toFixed(3);
         c.font = font(11, "mono");
         const W = c.measureText(label).width + 12;
-        const a = x + W + 9 > w ? x - W - 9 : x + 9,
-          b = Y(v) + (i === 17 ? -18 : 0);
+        const a = Math.max(8, x + W + 17 > w ? x - W - 9 : x + 9),
+          b = Math.max(4, Math.min(base - 20, Y(v) + (i === 17 ? -22 : 1)));
         c.fillStyle = color(i === 17 ? "ink-2" : "model");
         c.fillRect(a, b, W, 20);
         c.fillStyle = color("paper");

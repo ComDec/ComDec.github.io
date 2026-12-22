@@ -3,15 +3,24 @@
   const V = verifyCopy,
     ELR = window.DARKCHEM_COPY.en.secVerify;
   const flip = (front, back) =>
-    `<div class="flip grow"><div class="inner"><button class="face front">${front}</button><div class="face back" inert><button class="reverse" aria-label="${V.flipBackAria}">↺</button>${back}<small class="flipHint">${V.flipHintBack}</small></div></div></div>`;
+    `<div class="flip grow"><div class="inner"><button class="face front" aria-expanded="false">${front}</button><div class="face back" inert><button class="reverse" aria-label="${V.flipBackAria}">↺</button>${back}<small class="flipHint">${V.flipHintBack}</small></div></div></div>`;
   function turn(card, on, focus = true) {
     card.toggleAttribute("data-flipped", on);
-    card.querySelector(".front").inert = on;
+    const front = card.querySelector(".front");
+    front.setAttribute("aria-expanded", on);
+    front.inert = on;
     card.querySelector(".back").inert = !on;
-    if (focus)
-      card
-        .querySelector(on ? ".reverse" : ".front")
-        .focus({ preventScroll: true });
+    // A hidden face cannot receive focus until the midpoint.
+    const target = on ? card.querySelector(".reverse") : front;
+    const focusFace = () => {
+      if (card.hasAttribute("data-flipped") === on)
+        target.focus({ preventScroll: true });
+    };
+    if (focus) {
+      const face = target.closest(".face");
+      if (getComputedStyle(face).visibility === "visible") focusFace();
+      else face.addEventListener("transitionend", focusFace, { once: true });
+    }
   }
   const act = (id, label, title, body) =>
     `<div class="act" id="ocsr-${id}">${label ? `<b class="dark">${label}</b>` : ""}<h3>${title}</h3>${body}</div>`;
@@ -373,7 +382,7 @@
       map(
         regions,
         ([n, title], i) =>
-          `<div tabindex="0"><b>p. S${n}</b> ${title}<img loading="lazy" alt="${title} · S${n}" src="${BASE}assets/${k === 2 && i === 2 ? "s2d" : "s" + (k + 1) + "abcd"[i]}.png"></div>`,
+          `<div tabindex="0"><b>p. S${n}</b> ${title}<img loading="eager" decoding="async" alt="${title} · S${n}" src="${BASE}assets/${k === 2 && i === 2 ? "s2d" : "s" + (k + 1) + "abcd"[i]}.png"></div>`,
       ),
     );
     for (let img of document.querySelectorAll("#slivers img")) {
@@ -648,7 +657,7 @@
         i && !k ? [6, 1, 2, 3, 4] : i ? [1, 2, 3, 4, 6] : [1, 3, 4, 5, 6];
       put(
         "hand",
-        `<img loading="lazy" src="${BASE}assets/nb_${p.id}.jpg" width="831" height="${i ? 1134 : 1152}" alt="${fmt(V.notebookAlt, { page: i ? "054" : "180" })}">` +
+        `<img loading="eager" decoding="async" src="${BASE}assets/nb_${p.id}.jpg" width="831" height="${i ? 1134 : 1152}" alt="${fmt(V.notebookAlt, { page: i ? "054" : "180" })}">` +
           map([1 - k, k], (s) =>
             map(i && !s ? [6, 0, 1, 2, 3, 4, 5] : seq(7), (j) => {
               const box = entries[i * 2 + s][j];

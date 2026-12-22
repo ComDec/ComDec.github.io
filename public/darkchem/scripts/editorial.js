@@ -708,7 +708,8 @@ function rectBar() {
   const observed = new WeakSet();
   const resize = new ResizeObserver(entries=>entries.forEach(({target})=>refresh(target)));
   function refresh(el) {
-    el.classList.toggle("swipe", el.scrollWidth>el.clientWidth+1 && el.scrollLeft<2);
+    el.classList.toggle("swipe", el.scrollWidth > el.clientWidth + 1);
+    el.classList.toggle("scrolled", el.scrollLeft >= 2);
   }
   function watch() {
     document.querySelectorAll(".scroll,#slivers,.compare-grid,#elr .field:has(table)").forEach(el=>{
