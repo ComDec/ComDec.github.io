@@ -151,7 +151,7 @@
         map(outputs, (el) => {
           if (!el.getClientRects().length) return "";
           const b = el.getBoundingClientRect(),
-            x = b.left - box.left - (el.id === "readout" ? 10 : 0),
+            x = b.left - box.left - (el.id === "graph" ? 0 : 10),
             y = b.top + b.height / 2 - box.top;
           return `<path fill="none" stroke="${dark}" opacity=".45" d="${path(cx, cy, x, y)}"/>${dot(x, y, 3, dark)}`;
         }) +
