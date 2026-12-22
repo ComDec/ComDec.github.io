@@ -1062,6 +1062,13 @@ const Viewers = (() => {
       "rgb(" + a.map((x, i) => Math.round(mix(x, b[i], t))).join(",") + ")";
     const pocket = document.createElement("canvas");
     const placements = new Map();
+    const YAW_MAX = 30, PITCH_MAX = 20;
+    const rad = Math.PI / 180, baseCos = Math.cos(-74 * rad), baseSin = Math.sin(-74 * rad);
+    const limit = (x, max) => clamp(x, -max, max);
+    function rubber(x, max) {
+      const excess = Math.abs(x) - max;
+      return excess <= 0 ? x : Math.sign(x) * (max + 5 * Math.tanh(excess / 18));
+    }
     const presets = [
       [0, 0, 1, 1.8],
       [-10, 4, 1.24, -3.2],
@@ -1073,7 +1080,7 @@ const Viewers = (() => {
       flight,
       morph = 0,
       swap,
-      orbit = false,
+      orbit = null,
       sway = 0,
       yawOffset = 0,
       pitchOffset = 0,
@@ -1082,7 +1089,7 @@ const Viewers = (() => {
       origin;
     const ease = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3);
     function stop() {
-      orbit = false;
+      orbit = null;
       spin.textContent = verifyCopy.orbit;
       spin.setAttribute("aria-pressed", "false");
     }
@@ -1101,11 +1108,15 @@ const Viewers = (() => {
     function manual() {
       stop();
       flight = null;
+      if (!origin) {
+        camera[0] = limit(camera[0], YAW_MAX);
+        camera[1] = limit(camera[1], PITCH_MAX);
+      }
       wake();
     }
     function zoom(k) {
       manual();
-      camera[2] = clamp(camera[2] * k, 0.72, 1.75);
+      camera[2] = clamp(camera[2] * k, 0.85, 1.55);
     }
     minus.onclick = () => zoom(1 / 1.15);
     plus.onclick = () => zoom(1.15);
@@ -1123,9 +1134,13 @@ const Viewers = (() => {
     spin.onclick = () => {
       if (orbit) stop();
       else if (!reduced.matches) {
-        flight = null;
-        orbit = true;
         takeControl();
+        // Approach the smaller showcase cone before starting the sweep.
+        const from = [limit(camera[0], 25), limit(camera[1], 12)];
+        flight = from.some((x, i) => x !== camera[i])
+          ? { from: camera.slice(), end: [...from, ...camera.slice(2)], start: performance.now() }
+          : null;
+        orbit = { from, elapsed: 0 };
         spin.textContent = verifyCopy.stopOrbit;
         spin.setAttribute("aria-pressed", "true");
         wake();
@@ -1137,8 +1152,10 @@ const Viewers = (() => {
         manual();
         takeControl();
         origin = [e.clientX, e.clientY, ...camera];
+        origin.id = e.pointerId;
       },
       (e) => {
+        if (origin?.id !== e.pointerId) return;
         const [x, y, yaw, pitch] = origin,
           dx = e.clientX - x,
           dy = e.clientY - y;
@@ -1146,13 +1163,21 @@ const Viewers = (() => {
           if (Math.abs(dx) < 5 || Math.abs(dx) < Math.abs(dy)) return;
           origin.locked = true;
         }
-        camera[0] = yaw + dx * 0.5;
-        camera[1] = clamp(pitch + dy * 0.5, -80, 80);
+        camera[0] = rubber(yaw + dx * 0.28, YAW_MAX);
+        camera[1] = rubber(pitch + dy * 0.24, PITCH_MAX);
         wake();
       },
     );
-    canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = () => {
+    canvas.onlostpointercapture = canvas.onpointerup = canvas.onpointercancel = (e) => {
+      if (origin?.id !== e.pointerId) return;
       origin = null;
+      const end = camera.slice();
+      end[0] = limit(end[0], YAW_MAX);
+      end[1] = limit(end[1], PITCH_MAX);
+      if (end[0] !== camera[0] || end[1] !== camera[1]) {
+        flight = { from: camera.slice(), end, start: performance.now(), spring: true };
+        snap();
+      }
     };
     canvas.onkeydown = (e) => {
       const d = {
@@ -1164,13 +1189,15 @@ const Viewers = (() => {
       if (!d) return;
       e.preventDefault();
       manual();
-      camera[0] += d[0];
-      camera[1] = clamp(camera[1] + d[1], -80, 80);
+      takeControl();
+      camera[0] = limit(camera[0] + d[0], YAW_MAX);
+      camera[1] = limit(camera[1] + d[1], PITCH_MAX);
     };
     const wake = schedule(canvas, (dt, now) => {
       if (flight) {
-        const t = clamp((now - flight.start) / 520);
-        camera = flight.end.map((x, i) => mix(flight.from[i], x, ease(t)));
+        const t = clamp((now - flight.start) / (flight.spring ? 280 : 520));
+        const progress = flight.spring ? 1 - (1 + 5 * t) * (1 - t) ** 5 : ease(t);
+        camera = flight.end.map((x, i) => mix(flight.from[i], x, progress));
         if (t === 1) {
           camera = flight.end.slice();
           flight = null;
@@ -1187,12 +1214,21 @@ const Viewers = (() => {
       const live = !reduced.matches;
       if (live) {
         clock += dt;
-        if (orbit) camera[0] = (camera[0] + dt * 18) % 360;
-        const amplitude = origin || orbit ? 0 : target >= 0 ? 0.35 : 1;
+        if (orbit && !flight) {
+          orbit.elapsed += dt;
+          const phase = orbit.elapsed * 0.55;
+          const blendIn = ease(clamp(orbit.elapsed / 1.2));
+          camera[0] = mix(orbit.from[0], 24 * Math.sin(phase), blendIn);
+          camera[1] = mix(orbit.from[1], 9 * Math.sin(2 * phase), blendIn);
+        }
+        const amplitude = origin || orbit || flight ? 0 : target >= 0 ? 0.35 : 1;
         sway += (amplitude - sway) * (1 - Math.exp(-5 * dt));
         entrance = clamp(entrance + dt / 0.85);
-        yawOffset = 0.20 * (1 - entrance) ** 3 + sway * 0.052 * Math.sin(clock * 0.48);
+        yawOffset = 12 * rad * (1 - entrance) ** 3 + sway * 0.052 * Math.sin(clock * 0.48);
         pitchOffset = sway * 0.024 * Math.cos(clock * 0.34);
+        // Fade idle motion at the stops, leaving only deliberate overscroll.
+        yawOffset *= clamp((YAW_MAX - Math.abs(camera[0])) / 3);
+        pitchOffset *= clamp((PITCH_MAX - Math.abs(camera[1])) / 1.4);
       }
       const s = surface(canvas);
       if (!s) return false;
@@ -1202,21 +1238,27 @@ const Viewers = (() => {
       canvas.dataset.yaw = yaw;
       canvas.dataset.pitch = pitch;
       canvas.dataset.morph = morph;
-      const rad = Math.PI / 180,
-        a = yaw * rad + yawOffset,
-        b = (pitch - 74) * rad + pitchOffset,
-        // Leave vertical clearance as the long axis turns into view.
-        span = 21 + 6 * Math.abs(Math.sin(yaw * rad)) + 10 * Math.abs(Math.sin(pitch * rad)),
+      canvas.dataset.zoom = zoom;
+      const a = yaw * rad + yawOffset, b = pitch * rad + pitchOffset,
+        ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b),
+        // Reserve headroom for the hinge at compound tilts without
+        // changing magnification abruptly as either axis crosses zero.
+        span = 21 + 3 * sa ** 2 + 7 * sb ** 2,
         scale = Math.min(w / 31, h / span) * zoom;
       const cx = w / 2 - pan * scale,
         cy = h * 0.49;
+      // Rx(pitch) Ry(yaw) Rx(-74°). Restore the pivot before perspective
+      // division so zero rotation retains the original framing at every depth.
       function project([x, y, z]) {
-        const X = x * Math.cos(a) + z * Math.sin(a),
-          Z = z * Math.cos(a) - x * Math.sin(a);
-        const Y = y * Math.cos(b) - Z * Math.sin(b),
-          depth = y * Math.sin(b) + Z * Math.cos(b);
+        const px0 = 1, vx = x - px0,
+          vy = y * baseCos - z * baseSin,
+          vz = y * baseSin + z * baseCos,
+          rx = vx * ca + vz * sa,
+          rz1 = vz * ca - vx * sa,
+          ry = vy * cb - rz1 * sb,
+          depth = vy * sb + rz1 * cb;
         const k = (scale * 65) / (65 - depth);
-        return { x: cx + k * X, y: cy - k * Y, z: depth, k };
+        return { x: cx + k * (rx + px0), y: cy - k * ry, z: depth, k };
       }
       const active = blend([45, 96, 128], [184, 82, 46], morph),
         focus = (i) => (target < 0 || target === i ? 1 : 0.42);
@@ -1656,6 +1698,8 @@ const Viewers = (() => {
         boxes.push(winner.box);
         return winner;
       }
+      // Draw every leader beneath the glyphs, including those packed earlier.
+      const glyphs = [];
       function label(text, p, dx, dy, col = ink, cip = false, badge = false) {
         c.font = cip
           ? "bold italic " + (small ? 14 : 17) + "px Georgia"
@@ -1678,18 +1722,23 @@ const Viewers = (() => {
           line(start, q, 2.6, paper);
           line(start, q, 1, col);
         }
-        if (badge) {
-          c.fillStyle = red;
-          c.beginPath();
-          c.roundRect(q.x - width / 2, q.y - 10, width, 20, 5);
-          c.fill();
-        } else {
-          c.strokeStyle = paper;
-          c.lineWidth = 6;
-          c.strokeText(text, q.x, q.y);
-        }
-        c.fillStyle = badge ? white : col;
-        c.fillText(text, q.x, q.y);
+        const face = c.font, opacity = c.globalAlpha;
+        glyphs.push(() => {
+          c.font = face;
+          c.globalAlpha = opacity;
+          if (badge) {
+            c.fillStyle = red;
+            c.beginPath();
+            c.roundRect(q.x - width / 2, q.y - 10, width, 20, 5);
+            c.fill();
+          } else {
+            c.strokeStyle = paper;
+            c.lineWidth = 6;
+            c.strokeText(text, q.x, q.y);
+          }
+          c.fillStyle = badge ? white : col;
+          c.fillText(text, q.x, q.y);
+        });
       }
       // C3 (ethyl) and C4 (heteroaryl), in the order verified by jak.py.
       const mirror = morph > 0.5;
@@ -1715,6 +1764,7 @@ const Viewers = (() => {
       label(labels.ploop, loop[data.apex[0]], -12, small ? -36 : -53);
       label(labels.nLobe, project([-6, 7, 2]), -10, -8);
       label(labels.cLobe, project([-5, -6, -2]), 9, 11);
+      for (const draw of glyphs) draw();
       return live;
     }, pocketObserver);
     reduced.addEventListener("change", snap);
@@ -1727,12 +1777,11 @@ const Viewers = (() => {
       focus(i) {
         if (
           target === i &&
-          (flight || camera.every((x, k) => x === presets[i + 1][k]))
+          !orbit && !flight?.spring && (flight || camera.every((x, k) => x === presets[i + 1][k]))
         )
           return;
         stop();
         takeControl();
-        camera[0] -= 360 * Math.round((camera[0] - presets[i + 1][0]) / 360);
         target = i;
         flight = {
           from: camera.slice(),
