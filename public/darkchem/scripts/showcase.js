@@ -14,7 +14,7 @@
         .focus({ preventScroll: true });
   }
   const act = (id, label, title, body) =>
-    `<div class="act" id="ocsr-${id}"><b class="dark">${label}</b><h3>${title}</h3>${body}</div>`;
+    `<div class="act" id="ocsr-${id}">${label ? `<b class="dark">${label}</b>` : ""}<h3>${title}</h3>${body}</div>`;
   const spread = (id, left, right) =>
     `<div class="assembly spread eq" id="${id}"><div>${left}</div><div>${right}</div><svg class="threads" aria-hidden="true"></svg></div>`;
   const scheme = (a, b) =>
@@ -477,7 +477,7 @@
   function identity(id, info, smiles) {
     put(
       id,
-      `<div>${info}</div><button>${V.copySmiles}</button> ${id === "wallIdentity" ? V.canonicalSmilesLabel : ""}<code></code>`,
+      `<div>${info}</div><div class="smiles"><div class="smiles-head"><span>${V.canonicalSmilesLabel}</span><button>${V.copySmiles}</button></div><code></code></div>`,
     );
     const root = $("#" + id);
     root.querySelector("code").textContent = smiles;
@@ -507,6 +507,7 @@
       front.innerHTML = `<b>${wallName(index)}</b><span class="pair"></span><span>${fmt(V.atomsBonds, { kind: wallKind(t), atoms: t.atoms, bonds: t.bonds })}</span><b class="dark">${t.geo ? V.flipFor3D : V.flipFor2D}</b>`;
       front.querySelector(".pair").append(...preview(index));
       front.onclick = () => {
+        card.querySelector(".flipHint").textContent = t.geo ? V.flipHintBack : V.flipHintBack2D;
         $("#wall3d").hidden = !t.geo;
         put("flat", "");
         if (t.geo) {

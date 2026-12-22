@@ -719,46 +719,10 @@ function wells(mirror) {
       txt(90, 159, mirror ? "χ(C̄) = −1" : "χ(C) = +1", 14, "middle", blue),
   );
 }
-const contrast = svg(
-  netCopy.stages[3],
-  180,
-  182,
-  txt(90, 14, netCopy.contrastShared, 13) +
-    '<g class="calibrate">' + line(10, 100, 170, 100) +
-    map(
-      [60, 28, 45, 21],
-      (v, i) =>
-        rect(18 + i * 40, 100 - v, 17, v, i < 2 ? blue : ink) +
-        txt(26 + i * 40, 117, "ABCD"[i], 12),
-    ) +
-    '<g class="emphasis">' + curve(
-      [
-        [39, 40],
-        [46, 40],
-        [46, 72],
-        [53, 72],
-      ],
-      blue,
-      1.5,
-    ) +
-    txt(56, 34, "ΔM", 12, "start", blue) +
-    "</g></g>" + txt(90, 139, netCopy.contrastPrior, 12) +
-    '<g class="emphasis">' + line(90, 146, 90, 160, blue, 1.5) +
-    curve(
-      [
-        [85, 155],
-        [90, 160],
-        [95, 155],
-      ],
-      blue,
-      1.5,
-    ) +
-    "</g>" + txt(90, 178, netCopy.contrastRegime, 13, "middle", blue),
-);
 function energyAxis(mirror) {
   const v = Math.abs(D.cbs.ddg_signed_kcal_mol) * (mirror ? 1 : -1);
   return svg(
-    netCopy.stages[4],
+    netCopy.stages[3],
     180,
     126,
     txt(
@@ -796,7 +760,6 @@ put(
             '<div class="cat">' +
               complexDrawing() +
               '</div><div id="paths"></div>',
-            contrast,
             '<div id="signed"></div>',
           ][i]
         }</div><small>${netCopy.stageSubs[i]}</small></button>`,
@@ -844,7 +807,7 @@ bind("stages", (i) => {
     i === 2 ? netCopy.stageDimmed : netCopy.stageSubs[2];
   put("explain", detail[i]);
 });
-// Fritsch-Carlson on unit-spaced checkpoint indices. Keep one set of
+// Fritsch–Carlson on unit-spaced checkpoint indices. Keep one set of
 // Bezier controls for both the canvas paths and the continuous cursor.
 function pchip(ys) {
   const slopes = ys.slice(1).map((v, i) => v - ys[i]);

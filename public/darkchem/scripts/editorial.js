@@ -264,22 +264,22 @@ $("#scaling").insertAdjacentHTML(
     1060,
     112,
     map(auditSteps, ([n, a, b], i) => {
-      const x = 85 + i * 180;
+      const x = 150 + i * 310;
       return (
-        txt(x, 40, n, 25, "middle", i === 3 ? blue : ink) +
+        txt(x, 40, n, 25, "middle", i === auditSteps.length - 1 ? blue : ink) +
         txt(x, 64, a, 14) +
         txt(x, 83, b, 14) +
-        (i === 3
+        (i === auditSteps.length - 1
           ? path(
-              "M691 32H719M719 19V70M719 19H744l-7-5m7 5-7 5M719 70H744l-7-5m7 5-7 5",
+              "M536 32H621M621 19V70M621 19H706l-7-5m7 5-7 5M621 70H706l-7-5m7 5-7 5",
             )
-          : path(`M${x + 56} 32h68l-7-5m7 5-7 5`))
+          : path(`M${x + 76} 32h158l-7-5m7 5-7 5`))
       );
     }) +
-      txt(754, 25, "28,133", 20, "start", blue) +
-      txt(754, 45, netCopy.auditSplit1, 12.5, "start") +
-      txt(754, 76, "9,098", 20, "start", blue) +
-      txt(754, 96, netCopy.auditSplit2, 12.5, "start"),
+      txt(724, 25, "28,133", 20, "start", blue) +
+      txt(724, 45, netCopy.auditSplit1, 14, "start") +
+      txt(724, 76, "9,098", 20, "start", blue) +
+      txt(724, 96, netCopy.auditSplit2, 14, "start"),
   )}<div class="audit-compact">
     ${map(auditSteps, ([n, a, b]) => `<div><b>${n}</b> ${a}, ${b}</div>`)}
     <div><b>28,133</b> ${netCopy.auditSplit1}</div>
@@ -314,7 +314,7 @@ function triage(k, index) {
     active = y > 0;
   return `<tr style="--index:${index}"><th scope="row"><div class="catalyst">${structure(k)}<span>${k} · ${system}<br><b>${namesById[k]}</b></span></div></th>
  <td><span class="blind pending" aria-hidden="true">···</span>
- <b class="result truth ${active ? "blue" : "dark"}" id="trial-${k}" tabindex="-1">${active ? drugCopy.active : drugCopy.dead} · ${y}%</b></td>
+ <b class="result truth ${active ? "blue" : "dark"}" id="trial-${k}" tabindex="-1">${active ? drugCopy.active : drugCopy.dead}</b></td>
  ${map(notebookModels, ([name, key], i) => {
    const p = calls[key].match(/P=([0-9.]+)/)[1],
      reject = !i && blindRejects.has(k);
@@ -365,13 +365,13 @@ function calibration() {
 }
 function record(k, i) {
   const v = D.wells[k],
-    { ee, y, true_ddg: m, pred_ddg: p, system } = v;
+    { ee, true_ddg: m, pred_ddg: p, system } = v;
 
   return `<article class="energy-entry">
     <div><h4>0${i + 1}. ${namesById[k]}</h4>
       <small>${k} · ${system}</small><div class="ligand-frame">${structure(k)}</div>
       <div>${drugCopy.blindLabel} <b class="blue mark">${p.toFixed(2)} kcal/mol</b> (${Math.round(v.pred_ee)}% |ee|)</div>
-      <div class="measurement">${drugCopy.wetLabel} <b class="mark">${m.toFixed(2)} kcal/mol</b> (${ee > 0 ? "+" : ""}${ee}% ee · ${y}% ${drugCopy.conv})</div>
+      <div class="measurement">${drugCopy.wetLabel} <b class="mark">${m.toFixed(2)} kcal/mol</b> (${ee > 0 ? "+" : ""}${ee}% ee)</div>
     </div>
     <div class="chart-space">
       <div id="energy-${k}" class="result" tabindex="-1">${predictionChart(v)}
