@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 const links = [
   { href: "/", label: "About" },
   { href: "/publications/", label: "Publications" },
+  { href: "/#blog", label: "Blog" },
   { href: "/cv/", label: "CV" },
 ];
 
@@ -35,6 +36,21 @@ function ThemeToggle() {
 export function Navigation() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [blogVisible, setBlogVisible] = useState(false);
+
+  useEffect(() => {
+    const blog = document.getElementById("blog");
+    if (!blog) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setBlogVisible(entry.isIntersecting),
+      { rootMargin: "-80px 0px 0px", threshold: 0.5 },
+    );
+    observer.observe(blog);
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  const activeHref = pathname === "/" && blogVisible ? "/#blog" : pathname;
 
   return (
     <header className="site-header">
@@ -45,11 +61,7 @@ export function Navigation() {
 
         <nav className="desktop-nav" aria-label="Primary navigation">
           {links.map((link) => {
-            const active = link.href.includes("#")
-              ? false
-              : link.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(link.href);
+            const active = activeHref === link.href;
             return (
               <Link key={link.href} className={active ? "nav-link is-active" : "nav-link"} href={link.href}>
                 {link.label}

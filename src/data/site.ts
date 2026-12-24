@@ -213,6 +213,16 @@ export const publications: Publication[] = [
   },
 ];
 
+export const blogPosts = [
+  {
+    name: "DarkChem",
+    title: "Recovering the dark chemistry of organic reactions",
+    summary: "How we recover failed and low-yield experiments from lab notebooks and supporting information so models can learn from them.",
+    href: "https://comdec.github.io/darkchem/",
+    image: "/darkchem/assets/scan_wall_clean_1680.webp",
+  },
+];
+
 export const news: NewsItem[] = [
   {
     date: "2026.07",

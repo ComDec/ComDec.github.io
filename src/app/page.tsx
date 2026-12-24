@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FileText } from "lucide-react";
 import { ProfileRail } from "@/components/ProfileRail";
 import { PublicationList } from "@/components/PublicationList";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Reveal, TypedKeyword } from "@/components/Visuals";
-import { news, publications, site } from "@/data/site";
+import { blogPosts, news, publications, site } from "@/data/site";
 
 export default function HomePage() {
   const selectedPublications = publications.filter((publication) => publication.selected).slice(0, 4);
@@ -62,6 +62,25 @@ export default function HomePage() {
             />
             <div>
               <PublicationList items={selectedPublications} compact />
+            </div>
+          </section>
+        </Reveal>
+
+        <Reveal delay={0.05}>
+          <section className="content-section" id="blog" aria-labelledby="blog-title">
+            <SectionHeading title="Blog" id="blog-title" />
+            <div className="blog-list">
+              {blogPosts.map((post) => (
+                <a className="blog-post" href={post.href} key={post.href}>
+                  <img src={post.image} alt="" loading="lazy" />
+                  <div>
+                    <span className="blog-post__name">{post.name}</span>
+                    <h3>{post.title}</h3>
+                    <p>{post.summary}</p>
+                  </div>
+                  <ArrowUpRight size={18} aria-hidden="true" />
+                </a>
+              ))}
             </div>
           </section>
         </Reveal>
